@@ -50,7 +50,7 @@ Antigravity で **`vajra`**（または vajra で生成したワークフロー�
 
 #### 選択肢 A: プロジェクトローカル配置（推奨・自己完結型）
 プロジェクト直下の `.agents/skills/` にスキルを配置して Git にコミットします。  
-チームメンバーや CI、別 PC で clone した場合でも、**事前の環境設定なしで即座に Rails と worktree 隔離が有効** になります。
+チームメンバーや CI、別 PC で clone した場合でも、ステップ 2 の Playbook とステップ 3 で生成する `.agents/hooks.json` をあわせてコミットしておくことで、**事前の環境設定なしで即座に Rails と worktree 隔離が有効** になります。
 
 - **`worktree-isolate` の配置**:  
   本リポジトリの `skills/worktree-isolate` を、対象プロジェクトの `.agents/skills/worktree-isolate` にコピーします。
@@ -90,7 +90,7 @@ Antigravity で **`vajra`**（または vajra で生成したワークフロー�
 対象プロジェクトのルートで以下を実行し、Antigravity フック（`.agents/hooks.json`）を生成します：
 
 ```bash
-node <your-flow>/scripts/flow.mjs install --harness antigravity
+node .agents/skills/<your-flow>/scripts/flow.mjs install --harness antigravity
 ```
 
 これで、対象プロジェクトにおけるエージェントの作業環境が自動的にレールで保護されます。

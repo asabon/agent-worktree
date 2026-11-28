@@ -33,10 +33,13 @@ Antigravity 等の AI セッション ID（Conversation ID）と紐付けるこ�
 本スキルに同梱されている実行スクリプト `wt.ps1` を使用します。グローバルインストール環境またはローカル開発環境のいずれでも確実に動作するよう、以下のフォールバックを用いて解決します：
 
 ```powershell
+$repoRoot = (git rev-parse --show-toplevel).Trim()
 $WT = if (Test-Path "$HOME\.gemini\config\skills\worktree-isolate\scripts\wt.ps1") {
     "$HOME\.gemini\config\skills\worktree-isolate\scripts\wt.ps1"
+} elseif (Test-Path "$repoRoot\.agents\skills\worktree-isolate\scripts\wt.ps1") {
+    "$repoRoot\.agents\skills\worktree-isolate\scripts\wt.ps1"
 } else {
-    git rev-parse --show-toplevel | ForEach-Object { "$_\skills\worktree-isolate\scripts\wt.ps1" }
+    "$repoRoot\skills\worktree-isolate\scripts\wt.ps1"
 }
 ```
 
@@ -131,4 +134,4 @@ powershell -ExecutionPolicy Bypass -File $WT list
 ワークフローエンジン `vajra` と組み合わせることで、**「メインツリーの誤編集をフックで物理的にブロック（PreToolUse deny）」** する強力な強制力を発揮できます。
 
 - vajra の Playbook に `writes: [".worktrees/**"]` を定義することで、エージェントがメインツリーのファイルを編集しようとした瞬間にフックが遮断します。
-- 詳細は [examples/vajra/README.md](file:///e:/work/worktree-isolate/examples/vajra/README.md) を参照してください。
+- 詳細は [examples/vajra/README.md](../../examples/vajra/README.md) を参照してください。

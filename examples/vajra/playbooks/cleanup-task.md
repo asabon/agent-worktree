@@ -22,7 +22,7 @@ PR がマージされた後に、不要になった `.worktrees/<branch>` 環境
 ## Steps
 
 1. 対象 PR が `main` / `master` にマージ済みであることを確認する。
-   - `gh pr view <number> --json state` または `powershell -File "$WT" list`
+   - `gh pr view <number> --json state,baseRefName`（`state` が `MERGED` かつ `baseRefName` が `main` または `master` であること）または `powershell -File "$WT" list`
 2. [human-gate] ユーザーに「マージ済みの worktree 環境をクリーンアップしますか？」と確認する。
 3. [irreversible] 承認後、マージ済み環境を一括削除する：
    - `powershell -ExecutionPolicy Bypass -File "$WT" cleanup -Merged`

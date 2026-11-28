@@ -414,6 +414,10 @@ function Invoke-Cleanup {
             if ($isMerged) {
                 Write-Host "Removing merged worktree: $($tree.worktree) (branch: $($tree.branch))..." -ForegroundColor Yellow
                 git worktree remove $tree.worktree $(if ($Force) { "--force" } else { $null })
+                if ($LASTEXITCODE -ne 0) {
+                    Write-Host "Skipped $($tree.worktree): git could not remove it (uncommitted changes or other error)." -ForegroundColor Yellow
+                    continue
+                }
                 Unregister-Session -repoRoot $repoRoot -targetBranchOrPath $tree.worktree
                 git branch -d $tree.branch 2>$null
                 $cleanedCount++
