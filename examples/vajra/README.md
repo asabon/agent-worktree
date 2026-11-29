@@ -50,7 +50,8 @@ Antigravity で **`vajra`**（または vajra で生成したワークフロー�
 
 #### 選択肢 A: プロジェクトローカル配置（推奨・自己完結型）
 プロジェクト直下の `.agents/skills/` にスキルを配置して Git にコミットします。  
-チームメンバーや CI、別 PC で clone した場合でも、ステップ 2 の Playbook とステップ 3 で生成する `.agents/hooks.json` をあわせてコミットしておくことで、**事前の環境設定なしで即座に Rails と worktree 隔離が有効** になります。
+チームメンバーや CI、別 PC で clone した場合でも、ステップ 2 の Playbook、ステップ 3 で生成する `.agents/hooks.json`、および値を設定済みの `.flow/<your-flow>/project.md`（`${test}` / `${lint}` 等）をあわせてコミットしておくことで、**追加の環境設定なしで worktree 隔離フローを利用可能**になります（`project.md` の値が空の場合、vajra はワークフローを開始できません）。  
+なお、Playbook の `writes: [".worktrees/**"]` による編集制限は該当 Playbook の実行中に適用されます。クローン直後から常時編集を保護したい場合は、vajra 側で strict Rails を有効にしてください。
 
 - **`worktree-isolate` の配置**:  
   本リポジトリの `skills/worktree-isolate` を、対象プロジェクトの `.agents/skills/worktree-isolate` にコピーします。
@@ -67,7 +68,7 @@ Antigravity で **`vajra`**（または vajra で生成したワークフロー�
   cd /path/to/worktree-isolate
   .\scripts\deploy.ps1
   ```
-- **`vajra` の配置**:
+- **`vajra` の配置とワークフロー生成**:
   ```bash
   # 公式 CLI でグローバルインストールする場合
   npx skills add zwire/vajra -g
@@ -75,6 +76,7 @@ Antigravity で **`vajra`**（または vajra で生成したワークフロー�
   # または、ローカルリポジトリからスキルフォルダを配置する場合
   Copy-Item -Recurse -Force "/path/to/vajra/skills/vajra" "$HOME\.gemini\config\skills\vajra"
   ```
+  配置後、対象プロジェクト内で `/vajra` を実行し、ワークフロースキル（`.agents/skills/<your-flow>/` および `scripts/flow.mjs`）を生成してからステップ 2・3 に進んでください。
 
 > [!TIP]
 > Antigravity のチャット入力欄で `/` をタイプし、ワークフロースキル（または `/vajra`）および `/worktree-isolate` が候補に表示されれば準備完了です。
@@ -87,10 +89,13 @@ Antigravity で **`vajra`**（または vajra で生成したワークフロー�
 - `cleanup-task.md`: マージ後クリーンアップ用プレイブック
 
 ### 3. フックのインストール
-対象プロジェクトのルートで以下を実行し、Antigravity フック（`.agents/hooks.json`）を生成します：
+対象プロジェクトのルートで以下を実行し、Antigravity フック（`.agents/hooks.json`）を生成します（`--harness antigravity` に対応した vajra を使用している場合）：
 
 ```bash
 node .agents/skills/<your-flow>/scripts/flow.mjs install --harness antigravity
 ```
+
+> [!NOTE]
+> 上記の `--harness antigravity` オプションは Antigravity 対応版の vajra でサポートされています。アップストリームの `zwire/vajra`（`main`）など `claude` / `codex` / `copilot` のみ対応したバージョンを使用している場合は、`--harness antigravity` がエラーになるため、対応版を使用するか `.agents/hooks.json` を手動で設定してください。
 
 これで、対象プロジェクトにおけるエージェントの作業環境が自動的にレールで保護されます。

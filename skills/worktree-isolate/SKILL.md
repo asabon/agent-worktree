@@ -134,4 +134,4 @@ powershell -ExecutionPolicy Bypass -File $WT list
 ワークフローエンジン `vajra` と組み合わせることで、**「メインツリーの誤編集をフックで物理的にブロック（PreToolUse deny）」** する強力な強制力を発揮できます。
 
 - vajra の Playbook に `writes: [".worktrees/**"]` を定義することで、エージェントがメインツリーのファイルを編集しようとした瞬間にフックが遮断します。
-- 詳細は [examples/vajra/README.md](../../examples/vajra/README.md) を参照してください。
+- 詳細は [examples/vajra/README.md](https://github.com/asabon/worktree-isolate/blob/main/examples/vajra/README.md) を参照してください。

@@ -288,9 +288,9 @@ function Invoke-List {
         $prStatus = ""
         if ($hasGh -and $tree.branch -and -not $isMain) {
             try {
-                $prInfo = gh pr view $tree.branch --json state,number,url 2>$null | ConvertFrom-Json
+                $prInfo = gh pr view $tree.branch --json state,number,url,baseRefName 2>$null | ConvertFrom-Json
                 if ($prInfo) {
-                    $prStatus = " | PR #${($prInfo.number)}: $($prInfo.state)"
+                    $prStatus = " | PR #${($prInfo.number)}: $($prInfo.state) (base: $($prInfo.baseRefName))"
                 }
             } catch {}
         }
