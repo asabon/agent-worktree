@@ -34,10 +34,13 @@ Antigravity 等の AI セッション ID（Conversation ID）と紐付けるこ�
 
 ```powershell
 $repoRoot = (git rev-parse --show-toplevel).Trim()
+$mainRoot = ((git worktree list --porcelain | Where-Object { $_ -match '^worktree ' } | Select-Object -First 1) -replace '^worktree ', '').Trim()
 $WT = if (Test-Path "$HOME\.gemini\config\skills\worktree-isolate\scripts\wt.ps1") {
     "$HOME\.gemini\config\skills\worktree-isolate\scripts\wt.ps1"
 } elseif (Test-Path "$repoRoot\.agents\skills\worktree-isolate\scripts\wt.ps1") {
     "$repoRoot\.agents\skills\worktree-isolate\scripts\wt.ps1"
+} elseif ($mainRoot -and (Test-Path "$mainRoot\.agents\skills\worktree-isolate\scripts\wt.ps1")) {
+    "$mainRoot\.agents\skills\worktree-isolate\scripts\wt.ps1"
 } else {
     "$repoRoot\skills\worktree-isolate\scripts\wt.ps1"
 }
