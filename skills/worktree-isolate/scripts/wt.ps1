@@ -288,9 +288,9 @@ function Invoke-List {
         $prStatus = ""
         if ($hasGh -and $tree.branch -and -not $isMain) {
             try {
-                $prInfo = gh pr view $tree.branch --json state,number,url 2>$null | ConvertFrom-Json
+                $prInfo = gh pr view $tree.branch --json state,number,url,baseRefName 2>$null | ConvertFrom-Json
                 if ($prInfo) {
-                    $prStatus = " | PR #${($prInfo.number)}: $($prInfo.state)"
+                    $prStatus = " | PR #$($prInfo.number): $($prInfo.state) (base: $($prInfo.baseRefName))"
                 }
             } catch {}
         }
@@ -414,6 +414,10 @@ function Invoke-Cleanup {
             if ($isMerged) {
                 Write-Host "Removing merged worktree: $($tree.worktree) (branch: $($tree.branch))..." -ForegroundColor Yellow
                 git worktree remove $tree.worktree $(if ($Force) { "--force" } else { $null })
+                if ($LASTEXITCODE -ne 0) {
+                    Write-Host "Skipped $($tree.worktree): git could not remove it (uncommitted changes or other error)." -ForegroundColor Yellow
+                    continue
+                }
                 Unregister-Session -repoRoot $repoRoot -targetBranchOrPath $tree.worktree
                 git branch -d $tree.branch 2>$null
                 $cleanedCount++
