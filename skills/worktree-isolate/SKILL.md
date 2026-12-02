@@ -65,10 +65,7 @@ powershell -ExecutionPolicy Bypass -File $WT current -SessionId "<conversation-i
   - **コード・ファイルの変更を伴う場合**: ユーザーに以下のように確認します：
     > 「このタスクは専用の worktree を作成して作業環境を隔離しますか？それともメインツリーで（トピックブランチを作成・切り替えて）直接作業しますか？」
     > （推奨: worktree を作成して隔離）
-    - メインツリーでの直接作業が選択された場合でも、`main`（デフォルトブランチ）のまま編集せず、必ずトピックブランチを作成・切り替えてから作業を開始してください。また、後から `current` でセッションを再開できるよう、トピックブランチ作成後に以下を実行してメインツリーのパスをセッション ID に紐付けてください：
-      ```powershell
-      powershell -ExecutionPolicy Bypass -File $WT resume -Branch "<topic-branch>" -SessionId "<conversation-id>"
-      ```
+    - メインツリーでの直接作業が選択された場合でも、`main`（デフォルトブランチ）のまま編集せず、必ずトピックブランチを作成・切り替えてから作業を開始してください。なお、メインツリーでの直接作業は `wt.ps1` のセッション／worktree 管理の対象外となるため、`resume` によるセッション紐付けは行わず通常の git ブランチ運用（トピックブランチ作成・PR 作成・マージ後のブランチ削除）で進めてください。
 
 ### 2. 新規隔離環境の作成（Create）
 
