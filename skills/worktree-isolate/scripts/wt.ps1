@@ -43,6 +43,15 @@ function Normalize-Path([string]$p) {
 }
 
 function Get-RepoRoot {
+    # リンクされた worktree 内から実行しても、常にメインリポジトリのルートを返す
+    $mainLine = git worktree list --porcelain 2>$null | Where-Object { $_ -match '^worktree ' } | Select-Object -First 1
+    if ($mainLine) {
+        $mainPath = ($mainLine -replace '^worktree ', '').Trim()
+        if ($mainPath) {
+            return Normalize-Path $mainPath
+        }
+    }
+
     $root = git rev-parse --show-toplevel 2>$null
     if (-not $root) {
         throw "Not inside a Git repository."
