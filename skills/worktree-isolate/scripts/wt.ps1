@@ -43,6 +43,17 @@ function Normalize-Path([string]$p) {
 }
 
 function Get-RepoRoot {
+    # リンクされた worktree 内から実行しても、常にメインリポジトリのルートを返す（bare リポジトリは除外）
+    $lines = @(git worktree list --porcelain 2>$null)
+    $first = @()
+    foreach ($l in $lines) {
+        if ([string]::IsNullOrWhiteSpace($l)) { break }
+        $first += $l.Trim()
+    }
+    if ($first.Count -gt 0 -and $first[0] -match '^worktree (.+)$' -and ($first -notcontains 'bare')) {
+        return Normalize-Path $Matches[1].Trim()
+    }
+
     $root = git rev-parse --show-toplevel 2>$null
     if (-not $root) {
         throw "Not inside a Git repository."
