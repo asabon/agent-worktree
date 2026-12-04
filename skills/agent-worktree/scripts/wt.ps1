@@ -66,18 +66,13 @@ function Get-WorktreeBaseDir([string]$repoRoot) {
 }
 
 function Ensure-GitIgnore([string]$repoRoot) {
-    $gitignorePath = Join-Path $repoRoot ".gitignore"
-    $entry = "/.worktrees/"
+    $wtBase = Get-WorktreeBaseDir -repoRoot $repoRoot
+    $gitignorePath = Join-Path $wtBase ".gitignore"
 
-    if (Test-Path $gitignorePath) {
-        $content = Get-Content $gitignorePath -Raw
-        if ($content -notmatch '(?m)^\s*(\/)?\.worktrees(\/)?\s*$') {
-            Add-Content -Path $gitignorePath -Value "`n# Worktree isolate directories`n$entry"
-            Write-Host "Added '$entry' to .gitignore." -ForegroundColor DarkGray
-        }
-    } else {
-        Set-Content -Path $gitignorePath -Value "# Worktree isolate directories`n$entry`n"
-        Write-Host "Created .gitignore with '$entry'." -ForegroundColor DarkGray
+    if (-not (Test-Path $gitignorePath)) {
+        # Write UTF-8 without BOM so Git reliably matches '*' in PowerShell 5.1 and 7+
+        [System.IO.File]::WriteAllText($gitignorePath, "*`n")
+        Write-Host "Created '$gitignorePath' with '*'." -ForegroundColor DarkGray
     }
 }
 
