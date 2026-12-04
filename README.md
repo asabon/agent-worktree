@@ -16,7 +16,7 @@ AI エージェントのセッションごとに `git worktree` を用いて作�
 ## 特徴
 
 - **スキル単体で自己完結**: コアスクリプト（`wt.ps1`）をスキルフォルダ内に内包しているため、他プロジェクトやグローバル環境への持ち運びが容易。
-- **グローバルデプロイ対応**: `deploy.ps1` により、PC 内のすべてのプロジェクトで Antigravity エージェントが本スキルを利用可能。
+- **ワンコマンドで導入可能**: `npx skills add asabon/agent-worktree` により、PC 全体のグローバル環境や各プロジェクトへ簡単にインストール可能。
 - **安全な隔離**: リポジトリ直下の `.worktrees/<branch-name>`（`.gitignore` 対象）に worktree を作成するため、Antigravity のワークスペーススコープ内で安全に動作。
 - **セッション自動追跡**: AI の Conversation ID と worktree を紐付け管理。セッション切り替え時でも自分の環境を即座に自動特定（`current` / `resume`）。
 - **レビュー指摘への対応 (Resume)**: PR 作成後も環境を保持し、指摘が入った際は即座にその環境で作業を再開可能。
@@ -46,22 +46,16 @@ e:\work\agent-worktree\               # 【スキル開発リポジトリ】
 
 ---
 
-## グローバルスキルへのデプロイ方法
+## インストール方法
 
-本スキルを Antigravity のグローバルスキル領域（`~/.gemini/config/skills/agent-worktree`）に配置することで、PC 上の **すべての Git リポジトリ** でエージェントが本スキルを使えるようになります。
+[skills CLI](https://skills.sh)（`npx`）を使ってインストールできます。
 
 ```powershell
-# 1. 最新のコミット状態をデプロイ
-.\scripts\deploy.ps1
+# Antigravity のグローバル環境へインストール（すべてのプロジェクトで利用可能）
+npx skills add asabon/agent-worktree -a antigravity -g
 
-# 2. 開発中の未コミット変更（WIP）も含めて即座に反映・検証したい場合
-.\scripts\deploy.ps1 -Wip
-
-# 3. デプロイ状態（バージョン、コミットハッシュ、日時）を確認
-.\scripts\deploy.ps1 -Status
-
-# 4. シミュレーション（Dry-run）
-.\scripts\deploy.ps1 -DryRun
+# 対話形式でエージェントやインストール先（グローバル / プロジェクトローカル）を選ぶ場合
+npx skills add asabon/agent-worktree
 ```
 
 ---
@@ -77,8 +71,8 @@ e:\work\agent-worktree\               # 【スキル開発リポジトリ】
 
 ### スクリプトのコマンド一覧
 
-グローバルインストール後のスクリプトパス:  
-`$WT = "$HOME\.gemini\config\skills\agent-worktree\scripts\wt.ps1"`
+スクリプトパスの例（実際の運用時は `SKILL.md` 内のフォールバックで自動解決されます）：  
+`$WT = "$HOME\.gemini\antigravity\skills\agent-worktree\scripts\wt.ps1"`
 
 ```powershell
 # 1. セッションに紐づく作業ツリーの確認
@@ -104,7 +98,27 @@ powershell -File $WT cleanup -Merged
 powershell -File $WT cleanup -Branch "feat/my-new-feature"
 ```
 
-## リポジトリ開発・リリース運用
+## リポジトリ開発・リリース運用（コントリビューター向け）
+
+### 開発中のローカルデプロイ (`deploy.ps1`)
+
+本リポジトリを clone してスキル自体を改修・検証する場合は、`scripts/deploy.ps1` を使って手元の Antigravity 環境（`~/.gemini/config/skills/agent-worktree`）へ直接デプロイできます。
+
+```powershell
+# 1. 最新のコミット状態をデプロイ
+.\scripts\deploy.ps1
+
+# 2. 開発中の未コミット変更（WIP）も含めて即座に反映・検証したい場合
+.\scripts\deploy.ps1 -Wip
+
+# 3. デプロイ状態（バージョン、コミットハッシュ、日時）を確認
+.\scripts\deploy.ps1 -Status
+
+# 4. シミュレーション（Dry-run）
+.\scripts\deploy.ps1 -DryRun
+```
+
+### リリース運用スキル
 
 本リポジトリでは、AI エージェントと協調してバージョン管理・リリース作業を行うためのスキルが `.agents/skills/` に常備されています：
 
