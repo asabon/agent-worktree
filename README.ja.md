@@ -1,5 +1,11 @@
 # agent-worktree
 
+[![GitHub Release](https://img.shields.io/github/v/release/asabon/agent-worktree)](https://github.com/asabon/agent-worktree/releases)
+[![License: MIT](https://img.shields.io/github/license/asabon/agent-worktree)](LICENSE)
+![Platform](https://img.shields.io/badge/Platform-Windows%20%7C%20PowerShell-0078D4?logo=powershell&logoColor=white)
+![Antigravity](https://img.shields.io/badge/Agent-Google%20Antigravity-4285F4?logo=google&logoColor=white)
+[![skills.sh](https://img.shields.io/badge/skills.sh-agent--worktree-181717)](https://skills.sh)
+
 [English](README.md) | **日本語**
 
 AI エージェントのセッションごとに `git worktree` を用いて作業環境を安全に隔離し、レビュー指摘への迅速な対応やマージ後のクリーンアップまでを支援する Skill です。

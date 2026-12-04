@@ -1,5 +1,11 @@
 # agent-worktree
 
+[![GitHub Release](https://img.shields.io/github/v/release/asabon/agent-worktree)](https://github.com/asabon/agent-worktree/releases)
+[![License: MIT](https://img.shields.io/github/license/asabon/agent-worktree)](LICENSE)
+![Platform](https://img.shields.io/badge/Platform-Windows%20%7C%20PowerShell-0078D4?logo=powershell&logoColor=white)
+![Antigravity](https://img.shields.io/badge/Agent-Google%20Antigravity-4285F4?logo=google&logoColor=white)
+[![skills.sh](https://img.shields.io/badge/skills.sh-agent--worktree-181717)](https://skills.sh)
+
 **English** | [日本語](README.ja.md)
 
 An AI agent skill that isolates each session's workspace using `git worktree`, supporting automatic session tracking, PR creation, review-feedback resumption, and post-merge cleanup.
