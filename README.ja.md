@@ -19,7 +19,8 @@ AI エージェントのセッションごとに `git worktree` を用いて作�
 - **AI ツール**: Google Antigravity (Antigravity IDE / Antigravity 2.0)
 - **必要なツール**: 
   - Git
-  - GitHub CLI (`gh`) ※PR 自動作成機能を利用する場合
+  - Node.js / npm（※ `npx skills add` によるインストールを利用する場合）
+  - GitHub CLI (`gh`)（※ PR 自動作成や正確な PR 状態検出を利用する場合）
 
 ## 特徴
 
@@ -28,7 +29,7 @@ AI エージェントのセッションごとに `git worktree` を用いて作�
 - **安全な隔離**: リポジトリ直下の `.worktrees/<branch-name>`（`.gitignore` 対象）に worktree を作成するため、Antigravity のワークスペーススコープ内で安全に動作。
 - **セッション自動追跡**: AI の Conversation ID と worktree を紐付け管理。セッション切り替え時でも自分の環境を即座に自動特定（`current` / `resume`）。
 - **レビュー指摘への対応 (Resume)**: PR 作成後も環境を保持し、指摘が入った際は即座にその環境で作業を再開可能。
-- **安全なクリーンアップ**: PR がマージされた後にマージ済みの環境を一括削除（`cleanup -Merged`）。
+- **安全なクリーンアップ**: PR がマージされた後にマージ済みの環境を一括削除（`cleanup -Merged`）。（※ squash merge された PR の検出には `gh` が必要です。`gh` がない場合は `git branch --merged` にフォールバックするため、squash merge 済みの worktree が残る場合があります）
 
 ## ディレクトリ構成
 
@@ -80,8 +81,15 @@ npx skills add asabon/agent-worktree
 
 ### スクリプトのコマンド一覧
 
-スクリプトパスの例（実際の運用時は `SKILL.md` 内のフォールバックで自動解決されます）：  
-`$WT = "$HOME\.gemini\antigravity\skills\agent-worktree\scripts\wt.ps1"`
+インストール方法に応じて `$WT` を指定してください（AI エージェントが実行する際は `SKILL.md` 内のフォールバックで自動解決されます）：
+
+```powershell
+# `npx skills add -a antigravity -g` でインストールした場合
+$WT = "$HOME\.gemini\antigravity\skills\agent-worktree\scripts\wt.ps1"
+
+# `scripts/deploy.ps1` でローカルデプロイした場合（コントリビューター向け）
+$WT = "$HOME\.gemini\config\skills\agent-worktree\scripts\wt.ps1"
+```
 
 ```powershell
 # 1. セッションに紐づく作業ツリーの確認

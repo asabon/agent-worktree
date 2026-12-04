@@ -19,7 +19,8 @@ An AI agent skill that isolates each session's workspace using `git worktree`, s
 - **AI Tool**: Google Antigravity (Antigravity IDE / Antigravity 2.0)
 - **Required Tools**:
   - Git
-  - GitHub CLI (`gh`) *Required when using automated PR creation*
+  - Node.js / npm *(Required for installing via `npx skills add`)*
+  - GitHub CLI (`gh`) *(Required for automated PR creation and accurate PR-state detection)*
 
 ## Features
 
@@ -28,7 +29,7 @@ An AI agent skill that isolates each session's workspace using `git worktree`, s
 - **Safe Isolation**: Creates worktrees under `.worktrees/<branch-name>` (listed in `.gitignore`) at the repository root so everything stays safely within Antigravity's workspace scope.
 - **Automatic Session Tracking**: Links AI Conversation IDs to worktrees, allowing the agent to immediately locate its environment even after switching sessions (`current` / `resume`).
 - **Review-Ready Resumption (`resume`)**: Keeps the worktree intact after PR creation so you can jump right back in to address review comments.
-- **Safe Cleanup**: Batch-removes merged worktrees after PRs are merged (`cleanup -Merged`).
+- **Safe Cleanup**: Batch-removes merged worktrees after PRs are merged (`cleanup -Merged`). *(Requires `gh` to detect squash-merged PRs; without `gh`, it falls back to `git branch --merged`, which may leave squash-merged worktrees in place.)*
 
 ## Directory Structure
 
@@ -80,8 +81,15 @@ npx skills add asabon/agent-worktree
 
 ### Script Commands
 
-Example script path (automatically resolved via fallback in `SKILL.md` during actual use):  
-`$WT = "$HOME\.gemini\antigravity\skills\agent-worktree\scripts\wt.ps1"`
+Specify `$WT` according to how the skill was installed (when used by an AI agent, `SKILL.md` resolves this automatically via fallback):
+
+```powershell
+# Installed via `npx skills add -a antigravity -g`
+$WT = "$HOME\.gemini\antigravity\skills\agent-worktree\scripts\wt.ps1"
+
+# Deployed locally via `scripts/deploy.ps1` (for contributors)
+$WT = "$HOME\.gemini\config\skills\agent-worktree\scripts\wt.ps1"
+```
 
 ```powershell
 # 1. Check the worktree linked to the current session
