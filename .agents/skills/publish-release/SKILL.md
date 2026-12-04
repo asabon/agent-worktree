@@ -1,6 +1,6 @@
 ---
 name: publish-release
-description: Publish a release for worktree-isolate. Tags main branch, publishes the GitHub Release, and automatically deploys the released version to Antigravity global skills directory.
+description: Publish a release for agent-worktree. Tags main branch, publishes the GitHub Release, and automatically deploys the released version to Antigravity global skills directory.
 ---
 
 # リリース公開スキル (`publish-release`)

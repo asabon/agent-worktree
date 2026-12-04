@@ -1,6 +1,6 @@
 ---
 name: prepare-release
-description: Prepare a release for worktree-isolate. Analyzes commits and diffs since the last release tag, bumps version in package.json and skills/worktree-isolate/SKILL.md, updates CHANGELOG.md, creates a GitHub Draft Release, and opens a release PR.
+description: Prepare a release for agent-worktree. Analyzes commits and diffs since the last release tag, bumps version in package.json and skills/agent-worktree/SKILL.md, updates CHANGELOG.md, creates a GitHub Draft Release, and opens a release PR.
 ---
 
 # リリース準備スキル (`prepare-release`)
@@ -50,7 +50,7 @@ description: Prepare a release for worktree-isolate. Analyzes commits and diffs 
 1. **`package.json` の更新**:
    - `version` フィールドを決定したバージョン（例: `"0.2.0"`）に更新。
 
-2. **`skills/worktree-isolate/SKILL.md` の更新**:
+2. **`skills/agent-worktree/SKILL.md` の更新**:
    - Frontmatter の `metadata.version` を新しいバージョンに更新。
 
 3. **`CHANGELOG.md` の更新**:
@@ -71,7 +71,7 @@ description: Prepare a release for worktree-isolate. Analyzes commits and diffs 
 
 5. **コミット & PR 作成**:
    ```powershell
-   git add package.json skills/worktree-isolate/SKILL.md CHANGELOG.md
+   git add package.json skills/agent-worktree/SKILL.md CHANGELOG.md
    git commit -m "chore: release vX.Y.Z"
    git push -u origin "chore/release-vX.Y.Z"
    gh pr create --title "chore: release vX.Y.Z" --body "Release vX.Y.Z preparation."

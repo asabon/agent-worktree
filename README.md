@@ -1,4 +1,4 @@
-# worktree-isolate
+# agent-worktree
 
 AI エージェントのセッションごとに `git worktree` を用いて作業環境を安全に隔離し、レビュー指摘への迅速な対応やマージ後のクリーンアップまでを支援する Skill です。
 
@@ -25,7 +25,7 @@ AI エージェントのセッションごとに `git worktree` を用いて作�
 ## ディレクトリ構成
 
 ```text
-e:\work\worktree-isolate\               # 【スキル開発リポジトリ】
+e:\work\agent-worktree\               # 【スキル開発リポジトリ】
 ├── .agents\                            # リポジトリ開発用ハーネス
 │   └── skills\
 │       ├── prepare-release\SKILL.md    # リリース準備スキル
@@ -38,7 +38,7 @@ e:\work\worktree-isolate\               # 【スキル開発リポジトリ】
 ├── scripts\
 │   └── deploy.ps1                      # Antigravity グローバルスキルへのデプロイスクリプト
 └── skills\
-    └── worktree-isolate\               # 【配布・デプロイされるスキル本体】
+    └── agent-worktree\               # 【配布・デプロイされるスキル本体】
         ├── SKILL.md                    # Antigravity 用 Skill 定義 (metadata.version)
         └── scripts\
             └── wt.ps1                  # コア実行スクリプト（セッション追跡・worktree操作）
@@ -48,7 +48,7 @@ e:\work\worktree-isolate\               # 【スキル開発リポジトリ】
 
 ## グローバルスキルへのデプロイ方法
 
-本スキルを Antigravity のグローバルスキル領域（`~/.gemini/config/skills/worktree-isolate`）に配置することで、PC 上の **すべての Git リポジトリ** でエージェントが本スキルを使えるようになります。
+本スキルを Antigravity のグローバルスキル領域（`~/.gemini/config/skills/agent-worktree`）に配置することで、PC 上の **すべての Git リポジトリ** でエージェントが本スキルを使えるようになります。
 
 ```powershell
 # 1. 最新のコミット状態をデプロイ
@@ -78,7 +78,7 @@ e:\work\worktree-isolate\               # 【スキル開発リポジトリ】
 ### スクリプトのコマンド一覧
 
 グローバルインストール後のスクリプトパス:  
-`$WT = "$HOME\.gemini\config\skills\worktree-isolate\scripts\wt.ps1"`
+`$WT = "$HOME\.gemini\config\skills\agent-worktree\scripts\wt.ps1"`
 
 ```powershell
 # 1. セッションに紐づく作業ツリーの確認

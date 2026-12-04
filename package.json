@@ -1,5 +1,5 @@
 {
-  "name": "worktree-isolate",
+  "name": "agent-worktree",
   "version": "0.1.0",
   "description": "Antigravity skill for isolating AI agent sessions via git worktree",
   "license": "MIT",
