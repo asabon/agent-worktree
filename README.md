@@ -104,6 +104,9 @@ powershell -File $WT cleanup -Branch "feat/my-new-feature"
 
 本リポジトリを clone してスキル自体を改修・検証する場合は、`scripts/deploy.ps1` を使って手元の Antigravity 環境（`~/.gemini/config/skills/agent-worktree`）へ直接デプロイできます。
 
+> [!NOTE]
+> `npx skills add -g` によるインストールと併用している場合は、古いスクリプトが参照されるのを防ぐため、不要になった側のディレクトリ（例: `~/.gemini/config/skills/agent-worktree`）を削除して運用してください。なお、`SKILL.md` のスクリプト解決はリポジトリローカル版を最優先するため、本リポジトリ内での開発時は常にリポジトリ内の `wt.ps1` が実行されます。
+
 ```powershell
 # 1. 最新のコミット状態をデプロイ
 .\scripts\deploy.ps1
