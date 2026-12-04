@@ -1,19 +1,19 @@
 ﻿<#
 .SYNOPSIS
-    git worktree を用いた環境隔離支援スクリプト (worktree-isolate)
+    git worktree を用いた環境隔離支援スクリプト (agent-worktree)
 
 .DESCRIPTION
     AI エージェントや開発者がセッションごとに独立した git worktree を作成・管理・再開・PR作成・クリーンアップするためのスクリプトです。
     Antigravity 等の AI セッション ID (Conversation ID) との自動紐付けに対応しています。
 
 .EXAMPLE
-    powershell -File "$HOME\.gemini\config\skills\worktree-isolate\scripts\wt.ps1" create -Branch "feat/login-flow" -SessionId "d2c398e9-..."
-    powershell -File "$HOME\.gemini\config\skills\worktree-isolate\scripts\wt.ps1" current -SessionId "d2c398e9-..."
-    powershell -File "$HOME\.gemini\config\skills\worktree-isolate\scripts\wt.ps1" list
-    powershell -File "$HOME\.gemini\config\skills\worktree-isolate\scripts\wt.ps1" resume -SessionId "d2c398e9-..."
-    powershell -File "$HOME\.gemini\config\skills\worktree-isolate\scripts\wt.ps1" pr -Title "Add login flow" -Body "Implements authentication"
-    powershell -File "$HOME\.gemini\config\skills\worktree-isolate\scripts\wt.ps1" cleanup -Branch "feat/login-flow"
-    powershell -File "$HOME\.gemini\config\skills\worktree-isolate\scripts\wt.ps1" cleanup -Merged
+    powershell -File "$HOME\.gemini\config\skills\agent-worktree\scripts\wt.ps1" create -Branch "feat/login-flow" -SessionId "d2c398e9-..."
+    powershell -File "$HOME\.gemini\config\skills\agent-worktree\scripts\wt.ps1" current -SessionId "d2c398e9-..."
+    powershell -File "$HOME\.gemini\config\skills\agent-worktree\scripts\wt.ps1" list
+    powershell -File "$HOME\.gemini\config\skills\agent-worktree\scripts\wt.ps1" resume -SessionId "d2c398e9-..."
+    powershell -File "$HOME\.gemini\config\skills\agent-worktree\scripts\wt.ps1" pr -Title "Add login flow" -Body "Implements authentication"
+    powershell -File "$HOME\.gemini\config\skills\agent-worktree\scripts\wt.ps1" cleanup -Branch "feat/login-flow"
+    powershell -File "$HOME\.gemini\config\skills\agent-worktree\scripts\wt.ps1" cleanup -Merged
 #>
 
 [CmdletBinding()]

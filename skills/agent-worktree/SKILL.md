@@ -1,11 +1,11 @@
 ---
-name: worktree-isolate
+name: agent-worktree
 description: AI エージェントのセッションごとに git worktree を作成して作業環境を隔離し、セッション自動特定・PR作成・レビュー指摘対応・マージ後クリーンアップまでを支援するスキル。
 metadata:
   version: "0.1.0"
 ---
 
-# worktree-isolate Skill
+# agent-worktree Skill
 
 このスキルは、メインリポジトリのワーキングツリーを汚さずに、セッション（タスク）ごとに独立した `git worktree` 環境を作成・再開・PR作成・クリーンアップするための一連の手順を定義します。
 Antigravity 等の AI セッション ID（Conversation ID）と紐付けることで、セッション切り替え時にも迷わず自分の作業環境を自動特定できます。
@@ -35,15 +35,14 @@ Antigravity 等の AI セッション ID（Conversation ID）と紐付けるこ�
 ```powershell
 $repoRoot = (git rev-parse --show-toplevel).Trim()
 $mainRoot = ((git worktree list --porcelain | Where-Object { $_ -match '^worktree ' } | Select-Object -First 1) -replace '^worktree ', '').Trim()
-$WT = if (Test-Path -LiteralPath "$HOME\.gemini\config\skills\worktree-isolate\scripts\wt.ps1") {
-    "$HOME\.gemini\config\skills\worktree-isolate\scripts\wt.ps1"
-} elseif (Test-Path -LiteralPath "$repoRoot\.agents\skills\worktree-isolate\scripts\wt.ps1") {
-    "$repoRoot\.agents\skills\worktree-isolate\scripts\wt.ps1"
-} elseif ($mainRoot -and (Test-Path -LiteralPath "$mainRoot\.agents\skills\worktree-isolate\scripts\wt.ps1")) {
-    "$mainRoot\.agents\skills\worktree-isolate\scripts\wt.ps1"
-} else {
-    "$repoRoot\skills\worktree-isolate\scripts\wt.ps1"
-}
+$WT = @(
+    "$repoRoot\skills\agent-worktree\scripts\wt.ps1"
+    "$repoRoot\.agents\skills\agent-worktree\scripts\wt.ps1"
+    $(if ($mainRoot) { "$mainRoot\.agents\skills\agent-worktree\scripts\wt.ps1" })
+    "$HOME\.agents\skills\agent-worktree\scripts\wt.ps1"
+    "$HOME\.gemini\antigravity\skills\agent-worktree\scripts\wt.ps1"
+    "$HOME\.gemini\config\skills\agent-worktree\scripts\wt.ps1"
+) | Where-Object { $_ -and (Test-Path -LiteralPath $_) } | Select-Object -First 1
 ```
 
 ---

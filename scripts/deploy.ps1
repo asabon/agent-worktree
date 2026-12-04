@@ -1,11 +1,11 @@
-<#
+﻿<#
 .SYNOPSIS
-    worktree-isolate スキルを Antigravity のグローバルスキルディレクトリへデプロイするスクリプト
+    agent-worktree スキルを Antigravity のグローバルスキルディレクトリへデプロイするスクリプト
 
 .DESCRIPTION
-    開発リポジトリ内の skills/worktree-isolate を、Antigravity のグローバルスキル領域
-    (~/.gemini/config/skills/worktree-isolate) に同期・デプロイします。
-    デプロイ後は、PC 内のすべてのプロジェクトでエージェントが worktree-isolate スキルを利用可能になります。
+    開発リポジトリ内の skills/agent-worktree を、Antigravity のグローバルスキル領域
+    (~/.gemini/config/skills/agent-worktree) に同期・デプロイします。
+    デプロイ後は、PC 内のすべてのプロジェクトでエージェントが agent-worktree スキルを利用可能になります。
 
 .EXAMPLE
     # 通常デプロイ（最新コミット状態をデプロイ）
@@ -34,11 +34,11 @@ Set-StrictMode -Version Latest
 $ErrorActionPreference = "Stop"
 
 $RepoRoot = [System.IO.Path]::GetFullPath((Join-Path $PSScriptRoot ".."))
-$SkillSourceDir = Join-Path $RepoRoot "skills" "worktree-isolate"
+$SkillSourceDir = [System.IO.Path]::Combine($RepoRoot, "skills", "agent-worktree")
 
-# デフォルトの宛先パス: ~/.gemini/config/skills/worktree-isolate
+# デフォルトの宛先パス: ~/.gemini/config/skills/agent-worktree
 $DestDir = if ($Dest) { $Dest } else {
-    Join-Path $HOME ".gemini" "config" "skills" "worktree-isolate"
+    [System.IO.Path]::Combine($HOME, ".gemini", "config", "skills", "agent-worktree")
 }
 $InfoFile = Join-Path $DestDir ".deploy-info.json"
 
@@ -62,7 +62,7 @@ function Get-SkillVersion([string]$dir) {
 
 # --- Status Display ---
 if ($Status) {
-    Write-Host "`nChecking deployed worktree-isolate skill status..." -ForegroundColor Cyan
+    Write-Host "`nChecking deployed agent-worktree skill status..." -ForegroundColor Cyan
     Write-Host "Destination: $DestDir"
 
     if (-not (Test-Path $DestDir)) {
@@ -100,7 +100,7 @@ if ($Status) {
 
 $version = Get-SkillVersion -dir $SkillSourceDir
 
-Write-Host "`n📦 Deploying worktree-isolate skill to Antigravity global directory..." -ForegroundColor Cyan
+Write-Host "`n📦 Deploying agent-worktree skill to Antigravity global directory..." -ForegroundColor Cyan
 Write-Host "Version:     $version" -ForegroundColor Yellow
 Write-Host "Source:      $SkillSourceDir"
 Write-Host "Destination: $DestDir"
@@ -170,10 +170,10 @@ if ($Wip) {
     Write-Host "Mode:        📦 Git snapshot ($refToUse @ $commitHash)" -ForegroundColor Green
 
     # 未コミット差分の存在通知
-    $statusOutput = git -C $RepoRoot status --porcelain skills/worktree-isolate
+    $statusOutput = git -C $RepoRoot status --porcelain skills/agent-worktree
     $uncommitted = if ($statusOutput) { ($statusOutput -join "`n").Trim() } else { "" }
     if ($uncommitted -and -not $Ref) {
-        Write-Host "⚠️ Notice:    Uncommitted changes exist in skills/worktree-isolate." -ForegroundColor Yellow
+        Write-Host "⚠️ Notice:    Uncommitted changes exist in skills/agent-worktree." -ForegroundColor Yellow
         Write-Host "              Deploying last committed state ($commitHash)." -ForegroundColor Yellow
         Write-Host "              To include uncommitted changes, use: .\scripts\deploy.ps1 -Wip`n" -ForegroundColor Yellow
     }
@@ -182,12 +182,12 @@ if ($Wip) {
     try {
         New-Item -ItemType Directory -Path $tmpDir -Force | Out-Null
         
-        # git archive で指定 ref の skills/worktree-isolate を抽出
-        cmd /c "git -C `"$RepoRoot`" archive $refToUse skills/worktree-isolate | tar -x -C `"$tmpDir`""
+        # git archive で指定 ref の skills/agent-worktree を抽出
+        cmd /c "git -C `"$RepoRoot`" archive $refToUse skills/agent-worktree | tar -x -C `"$tmpDir`""
         
-        $extractedDir = Join-Path $tmpDir "skills" "worktree-isolate"
+        $extractedDir = [System.IO.Path]::Combine($tmpDir, "skills", "agent-worktree")
         if (-not (Test-Path $extractedDir)) {
-            throw "Extracted archive did not contain skills/worktree-isolate/"
+            throw "Extracted archive did not contain skills/agent-worktree/"
         }
 
         $sourceFiles = Get-ChildItem -Path $extractedDir -Recurse -File
