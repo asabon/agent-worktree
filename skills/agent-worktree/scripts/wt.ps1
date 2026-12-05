@@ -89,6 +89,14 @@ function Ensure-GitIgnore([string]$repoRoot) {
     }
 }
 
+function Invoke-SafeEnsureGitIgnore([string]$repoRoot) {
+    try {
+        Ensure-GitIgnore -repoRoot $repoRoot
+    } catch {
+        Write-Warning "Failed to update .worktrees/.gitignore: $_"
+    }
+}
+
 function Sanitize-BranchName([string]$branchName) {
     return ($branchName -replace '[\\/:\*\?"<>\|]', '-')
 }
@@ -129,11 +137,7 @@ function Save-SessionStore([string]$repoRoot, [hashtable]$store) {
     if (-not (Test-Path $wtBase)) {
         New-Item -ItemType Directory -Path $wtBase -Force | Out-Null
     }
-    try {
-        Ensure-GitIgnore -repoRoot $repoRoot
-    } catch {
-        Write-Warning "Failed to update .worktrees/.gitignore: $_"
-    }
+    Invoke-SafeEnsureGitIgnore -repoRoot $repoRoot
     $store | ConvertTo-Json -Depth 5 | Set-Content $path -Encoding UTF8
 }
 
@@ -350,7 +354,7 @@ function Invoke-Resume {
         $foundFull = [System.IO.Path]::GetFullPath($found.worktree)
         $isManagedWorktree = $foundFull.StartsWith($wtBase, [System.StringComparison]::OrdinalIgnoreCase)
         if ($isManagedWorktree -or $SessionId) {
-            Ensure-GitIgnore -repoRoot $repoRoot
+            Invoke-SafeEnsureGitIgnore -repoRoot $repoRoot
         }
         if ($SessionId) {
             Register-Session -repoRoot $repoRoot -sessionId $SessionId -branch $Branch -worktreePath $found.worktree
@@ -362,7 +366,7 @@ function Invoke-Resume {
         return
     }
 
-    Ensure-GitIgnore -repoRoot $repoRoot
+    Invoke-SafeEnsureGitIgnore -repoRoot $repoRoot
     $targetPath = Get-WorktreePath -repoRoot $repoRoot -branchName $Branch
     Write-Host "Worktree not active. Re-creating at $targetPath..." -ForegroundColor Cyan
     git worktree add $targetPath $Branch
