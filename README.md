@@ -1,135 +1,156 @@
 # agent-worktree
 
-AI エージェントのセッションごとに `git worktree` を用いて作業環境を安全に隔離し、レビュー指摘への迅速な対応やマージ後のクリーンアップまでを支援する Skill です。
+[![GitHub Release](https://img.shields.io/github/v/release/asabon/agent-worktree)](https://github.com/asabon/agent-worktree/releases)
+[![License: MIT](https://img.shields.io/github/license/asabon/agent-worktree)](LICENSE)
+![Platform](https://img.shields.io/badge/Platform-Windows%20%7C%20PowerShell-0078D4?logo=powershell&logoColor=white)
+![Antigravity](https://img.shields.io/badge/Agent-Google%20Antigravity-4285F4?logo=google&logoColor=white)
+[![skills.sh](https://img.shields.io/badge/skills.sh-agent--worktree-181717)](https://skills.sh)
+
+**English** | [日本語](README.ja.md)
+
+An AI agent skill that isolates each session's workspace using `git worktree`, supporting automatic session tracking, PR creation, review-feedback resumption, and post-merge cleanup.
 
 > [!NOTE]
-> **現在の対応環境**: 本バージョンは **Windows + Google Antigravity** に最適化されています。（macOS/Linux や Claude Code 等への対応は順次拡張予定です）
+> **Supported Environment**: This version is optimized for **Windows + Google Antigravity**. (Support for macOS/Linux and other agents such as Claude Code is planned for future releases.)
 
-## 対応環境・前提条件
+## Requirements
 
 - **OS**: Windows (PowerShell 5.1 / PowerShell 7+)
-- **AI ツール**: Google Antigravity (Antigravity IDE / Antigravity 2.0)
-- **必要なツール**: 
+- **AI Tool**: Google Antigravity (Antigravity IDE / Antigravity 2.0)
+- **Required Tools**:
   - Git
-  - GitHub CLI (`gh`) ※PR 自動作成機能を利用する場合
+  - Node.js / npm *(Required for installing via `npx skills add`)*
+  - GitHub CLI (`gh`) *(Required for automated PR creation and accurate PR-state detection)*
 
-## 特徴
+## Features
 
-- **スキル単体で自己完結**: コアスクリプト（`wt.ps1`）をスキルフォルダ内に内包しているため、他プロジェクトやグローバル環境への持ち運びが容易。
-- **ワンコマンドで導入可能**: `npx skills add asabon/agent-worktree` により、PC 全体のグローバル環境や各プロジェクトへ簡単にインストール可能。
-- **安全な隔離**: リポジトリ直下の `.worktrees/<branch-name>`（`.gitignore` 対象）に worktree を作成するため、Antigravity のワークスペーススコープ内で安全に動作。
-- **セッション自動追跡**: AI の Conversation ID と worktree を紐付け管理。セッション切り替え時でも自分の環境を即座に自動特定（`current` / `resume`）。
-- **レビュー指摘への対応 (Resume)**: PR 作成後も環境を保持し、指摘が入った際は即座にその環境で作業を再開可能。
-- **安全なクリーンアップ**: PR がマージされた後にマージ済みの環境を一括削除（`cleanup -Merged`）。
+- **Self-Contained Skill**: Bundles the core script (`wt.ps1`) inside the skill directory, making it easy to carry across projects or global environments.
+- **One-Command Installation**: Easily install globally or per-project via `npx skills add asabon/agent-worktree`.
+- **Safe Isolation**: Creates worktrees under `.worktrees/<branch-name>` (listed in `.gitignore`) at the repository root so everything stays safely within Antigravity's workspace scope.
+- **Automatic Session Tracking**: Links AI Conversation IDs to worktrees, allowing the agent to immediately locate its environment even after switching sessions (`current` / `resume`).
+- **Review-Ready Resumption (`resume`)**: Keeps the worktree intact after PR creation so you can jump right back in to address review comments.
+- **Safe Cleanup**: Batch-removes merged worktrees after PRs are merged (`cleanup -Merged`). *(Requires `gh` to detect squash-merged PRs; without `gh`, it falls back to `git branch --merged`, which may leave squash-merged worktrees in place.)*
 
-## ディレクトリ構成
+## Directory Structure
 
 ```text
-e:\work\agent-worktree\               # 【スキル開発リポジトリ】
-├── .agents\                            # リポジトリ開発用ハーネス
+agent-worktree/                         # [Skill Development Repository]
+├── .agents\                            # Repository development harness
 │   └── skills\
-│       ├── prepare-release\SKILL.md    # リリース準備スキル
-│       └── publish-release\SKILL.md    # リリース公開スキル
-├── .gitignore                          # "/.worktrees/" を除外設定
-├── AGENTS.md                           # 本リポジトリ開発用エージェント指示書
-├── CHANGELOG.md                        # バージョン履歴
-├── package.json                        # バージョン管理
-├── README.md                           # 本ドキュメント
+│       ├── prepare-release\SKILL.md    # Release preparation skill
+│       └── publish-release\SKILL.md    # Release publishing skill
+├── .gitignore                          # Excludes "/.worktrees/"
+├── AGENTS.md                           # Agent instructions for this repository
+├── CHANGELOG.md                        # Version history
+├── package.json                        # Version management
+├── README.md                           # This document (English)
+├── README.ja.md                        # Documentation (Japanese)
 ├── scripts\
-│   └── deploy.ps1                      # Antigravity グローバルスキルへのデプロイスクリプト
+│   └── deploy.ps1                      # Deploy script for Antigravity global skills
 └── skills\
-    └── agent-worktree\               # 【配布・デプロイされるスキル本体】
-        ├── SKILL.md                    # Antigravity 用 Skill 定義 (metadata.version)
+    └── agent-worktree\               # [Distributable Skill Package]
+        ├── SKILL.md                    # Antigravity Skill definition (metadata.version)
         └── scripts\
-            └── wt.ps1                  # コア実行スクリプト（セッション追跡・worktree操作）
+            └── wt.ps1                  # Core script (session tracking & worktree ops)
 ```
 
 ---
 
-## インストール方法
+## Installation
 
-[skills CLI](https://skills.sh)（`npx`）を使ってインストールできます。
+You can install this skill using the [skills CLI](https://skills.sh) (`npx`).
 
 ```powershell
-# Antigravity のグローバル環境へインストール（すべてのプロジェクトで利用可能）
+# Install to Antigravity's global environment (available across all projects)
 npx skills add asabon/agent-worktree -a antigravity -g
 
-# 対話形式でエージェントやインストール先（グローバル / プロジェクトローカル）を選ぶ場合
+# Interactive mode to choose target agents and install scope (global / project-local)
 npx skills add asabon/agent-worktree
 ```
 
 ---
 
-## ワークフローと使い方
+## Workflow & Usage
 
-### ワークフローの概要
+### Workflow Overview
 
-1. **環境確認**: セッション開始時に `current -SessionId <id>` で既存環境の有無を確認。
-2. **作業場所の選択**: 既存環境がなくコード変更を伴う場合は、ユーザーに worktree 隔離かメインツリー作業かを確認。
-3. **作業とPR**: worktree 内で作業し、完了時に `pr` で PR 作成（worktree は保持）。
-4. **お掃除**: PR マージ後に `cleanup -Merged` で安全に一括削除。
+1. **Check Environment**: At session start, run `current -SessionId <id>` to check for an existing worktree.
+2. **Choose Workspace**: If none exists and file changes are needed, ask the user whether to isolate in a worktree or work on a topic branch in the main tree.
+3. **Work & PR**: Implement and test inside the worktree, then create a PR with `pr` (the worktree is preserved).
+4. **Cleanup**: After the PR is merged, run `cleanup -Merged` to safely remove merged environments.
 
-### スクリプトのコマンド一覧
+### Script Commands
 
-スクリプトパスの例（実際の運用時は `SKILL.md` 内のフォールバックで自動解決されます）：  
-`$WT = "$HOME\.gemini\antigravity\skills\agent-worktree\scripts\wt.ps1"`
+Specify `$WT` according to how the skill was installed (when used by an AI agent, `SKILL.md` resolves this automatically via fallback):
+
+Installed via `npx skills add -a antigravity -g`:
 
 ```powershell
-# 1. セッションに紐づく作業ツリーの確認
+$WT = "$HOME\.gemini\antigravity\skills\agent-worktree\scripts\wt.ps1"
+```
+
+Deployed locally via `scripts/deploy.ps1` (for contributors):
+
+```powershell
+$WT = "$HOME\.gemini\config\skills\agent-worktree\scripts\wt.ps1"
+```
+
+```powershell
+# 1. Check the worktree linked to the current session
 powershell -File $WT current -SessionId "<conversation-id>"
 
-# 2. 新しい作業環境を作成（セッションID紐付け）
+# 2. Create a new isolated worktree (linked to session ID)
 powershell -File $WT create -Branch "feat/my-new-feature" -SessionId "<conversation-id>"
 
-# 3. 現在の Worktree 一覧を表示
+# 3. List active worktrees
 powershell -File $WT list
 
-# 4. 作業再開（レビュー指摘対応など）
+# 4. Resume work (e.g., to address review comments)
 powershell -File $WT resume -SessionId "<conversation-id>"
-# または
+# or by branch name
 powershell -File $WT resume -Branch "feat/my-new-feature"
 
-# 5. PR 作成（GitHub CLI 連携）※ worktree ディレクトリ内で実行
-powershell -File $WT pr -Title "feat: add my new feature" -Body "詳細な説明"
+# 5. Create a PR (via GitHub CLI) *Run inside the worktree directory
+powershell -File $WT pr -Title "feat: add my new feature" -Body "Detailed description"
 
-# 6. クリーンアップ
+# 6. Cleanup
 powershell -File $WT cleanup -Merged
-# または個別削除
+# or remove a specific branch worktree
 powershell -File $WT cleanup -Branch "feat/my-new-feature"
 ```
 
-## リポジトリ開発・リリース運用（コントリビューター向け）
+## Development & Release (For Contributors)
 
-### 開発中のローカルデプロイ (`deploy.ps1`)
+### Local Deployment During Development (`deploy.ps1`)
 
-本リポジトリを clone してスキル自体を改修・検証する場合は、`scripts/deploy.ps1` を使って手元の Antigravity 環境（`~/.gemini/config/skills/agent-worktree`）へ直接デプロイできます。
+If you clone this repository to modify or test the skill itself, you can deploy directly to your local Antigravity environment (`~/.gemini/config/skills/agent-worktree`) using `scripts/deploy.ps1`.
 
 > [!NOTE]
-> `npx skills add -g` によるインストールと併用している場合は、古いスクリプトが参照されるのを防ぐため、不要になった側のディレクトリ（例: `~/.gemini/config/skills/agent-worktree`）を削除して運用してください。なお、`SKILL.md` のスクリプト解決はリポジトリローカル版を最優先するため、本リポジトリ内での開発時は常にリポジトリ内の `wt.ps1` が実行されます。
+> If you also installed via `npx skills add -g`, remove the unused directory (e.g., `~/.gemini/config/skills/agent-worktree`) to avoid referencing an outdated script. Because `SKILL.md` prioritizes the repository-local version when resolving `wt.ps1`, working inside this repository will always execute the local `wt.ps1`.
 
 ```powershell
-# 1. 最新のコミット状態をデプロイ
+# 1. Deploy the latest committed state
 .\scripts\deploy.ps1
 
-# 2. 開発中の未コミット変更（WIP）も含めて即座に反映・検証したい場合
+# 2. Include uncommitted changes (WIP) for immediate testing
 .\scripts\deploy.ps1 -Wip
 
-# 3. デプロイ状態（バージョン、コミットハッシュ、日時）を確認
+# 3. Check deployment status (version, commit hash, timestamp)
 .\scripts\deploy.ps1 -Status
 
-# 4. シミュレーション（Dry-run）
+# 4. Dry-run simulation
 .\scripts\deploy.ps1 -DryRun
 ```
 
-### リリース運用スキル
+### Release Skills
 
-本リポジトリでは、AI エージェントと協調してバージョン管理・リリース作業を行うためのスキルが `.agents/skills/` に常備されています：
+This repository includes skills under `.agents/skills/` for managing versioning and releases alongside an AI agent:
 
-- **`prepare-release` スキル**:
-  - 「リリース準備して」と指示することで、直前タグからのコミット解析、バージョン更新（`package.json`, `SKILL.md`, `CHANGELOG.md`）、GitHub Draft Release 作成、リリース PR 発行までを自動実行。
-- **`publish-release` スキル**:
-  - PR マージ後に「公開して」と指示することで、リリースタグの push、GitHub Release の正式公開、および `deploy.ps1` による Antigravity グローバル環境への最新版デプロイを自動実行。
+- **`prepare-release` skill**:
+  - Instructing "prepare release" analyzes commits since the last tag, bumps versions (`package.json`, `SKILL.md`, `CHANGELOG.md`), creates a GitHub Draft Release, and opens a release PR.
+- **`publish-release` skill**:
+  - Instructing "publish release" after the PR is merged pushes the release tag, publishes the GitHub Release, and deploys the latest version to the Antigravity global environment via `deploy.ps1`.
 
-## 今後の拡張予定
-- macOS / Linux 向けの Bash スクリプト（`scripts/wt.sh`）の追加
-- Claude Code / Cursor などの他エージェント向けプリセット設定
+## Roadmap
+- Add a Bash script (`scripts/wt.sh`) for macOS / Linux
+- Preset configurations for other agents such as Claude Code and Cursor
