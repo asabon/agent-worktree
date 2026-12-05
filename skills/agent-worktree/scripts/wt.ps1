@@ -67,6 +67,9 @@ function Get-WorktreeBaseDir([string]$repoRoot) {
 
 function Ensure-GitIgnore([string]$repoRoot) {
     $wtBase = Get-WorktreeBaseDir -repoRoot $repoRoot
+    if (-not (Test-Path $wtBase)) {
+        New-Item -ItemType Directory -Path $wtBase -Force | Out-Null
+    }
     $gitignorePath = Join-Path $wtBase ".gitignore"
 
     if (-not (Test-Path $gitignorePath)) {
@@ -77,7 +80,9 @@ function Ensure-GitIgnore([string]$repoRoot) {
     }
 
     $content = [System.IO.File]::ReadAllText($gitignorePath)
-    if ($content -notmatch '(?m)^\s*\*\s*$') {
+    $effectiveLines = $content -split "`r?`n" | Where-Object { $_ -and ($_ -notmatch '^[ \t]*#') -and ($_ -notmatch '^[ \t]+$') }
+    $lastRule = $effectiveLines | Select-Object -Last 1
+    if ($lastRule -notmatch '^\*[ \t]*$') {
         $prefix = if ($content -and -not $content.EndsWith("`n")) { "`n" } else { "" }
         [System.IO.File]::WriteAllText($gitignorePath, "$content$prefix*`n")
         Write-Host "Added '*' to '$gitignorePath'." -ForegroundColor DarkGray
@@ -337,6 +342,7 @@ function Invoke-Resume {
     $found = $trees | Where-Object { $_.branch -eq $Branch }
 
     if ($found) {
+        Ensure-GitIgnore -repoRoot $repoRoot
         if ($SessionId) {
             Register-Session -repoRoot $repoRoot -sessionId $SessionId -branch $Branch -worktreePath $found.worktree
         }
@@ -347,6 +353,7 @@ function Invoke-Resume {
         return
     }
 
+    Ensure-GitIgnore -repoRoot $repoRoot
     $targetPath = Get-WorktreePath -repoRoot $repoRoot -branchName $Branch
     Write-Host "Worktree not active. Re-creating at $targetPath..." -ForegroundColor Cyan
     git worktree add $targetPath $Branch
