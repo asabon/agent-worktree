@@ -129,7 +129,11 @@ function Save-SessionStore([string]$repoRoot, [hashtable]$store) {
     if (-not (Test-Path $wtBase)) {
         New-Item -ItemType Directory -Path $wtBase -Force | Out-Null
     }
-    Ensure-GitIgnore -repoRoot $repoRoot
+    try {
+        Ensure-GitIgnore -repoRoot $repoRoot
+    } catch {
+        Write-Warning "Failed to update .worktrees/.gitignore: $_"
+    }
     $store | ConvertTo-Json -Depth 5 | Set-Content $path -Encoding UTF8
 }
 
@@ -342,7 +346,12 @@ function Invoke-Resume {
     $found = $trees | Where-Object { $_.branch -eq $Branch }
 
     if ($found) {
-        Ensure-GitIgnore -repoRoot $repoRoot
+        $wtBase = [System.IO.Path]::GetFullPath((Get-WorktreeBaseDir -repoRoot $repoRoot)).TrimEnd('\', '/') + [System.IO.Path]::DirectorySeparatorChar
+        $foundFull = [System.IO.Path]::GetFullPath($found.worktree)
+        $isManagedWorktree = $foundFull.StartsWith($wtBase, [System.StringComparison]::OrdinalIgnoreCase)
+        if ($isManagedWorktree -or $SessionId) {
+            Ensure-GitIgnore -repoRoot $repoRoot
+        }
         if ($SessionId) {
             Register-Session -repoRoot $repoRoot -sessionId $SessionId -branch $Branch -worktreePath $found.worktree
         }
