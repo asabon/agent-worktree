@@ -370,6 +370,9 @@ function Invoke-Resume {
     $targetPath = Get-WorktreePath -repoRoot $repoRoot -branchName $Branch
     Write-Host "Worktree not active. Re-creating at $targetPath..." -ForegroundColor Cyan
     git worktree add $targetPath $Branch
+    if ($LASTEXITCODE -ne 0) {
+        throw "Failed to re-create worktree for branch '$Branch' at '$targetPath'."
+    }
 
     if ($SessionId) {
         Register-Session -repoRoot $repoRoot -sessionId $SessionId -branch $Branch -worktreePath $targetPath
