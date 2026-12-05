@@ -82,7 +82,7 @@ function Ensure-GitIgnore([string]$repoRoot) {
     $content = [System.IO.File]::ReadAllText($gitignorePath)
     $effectiveLines = $content -split "`r?`n" | Where-Object { $_ -and ($_ -notmatch '^[ \t]*#') -and ($_ -notmatch '^[ \t]+$') }
     $lastRule = $effectiveLines | Select-Object -Last 1
-    if ($lastRule -notmatch '^\*[ \t]*$') {
+    if ($lastRule -notmatch '^\* *$') {
         $prefix = if ($content -and -not $content.EndsWith("`n")) { "`n" } else { "" }
         [System.IO.File]::WriteAllText($gitignorePath, "$content$prefix*`n")
         Write-Host "Added '*' to '$gitignorePath'." -ForegroundColor DarkGray
