@@ -83,11 +83,15 @@ npx skills add asabon/agent-worktree
 
 Specify `$WT` according to how the skill was installed (when used by an AI agent, `SKILL.md` resolves this automatically via fallback):
 
-```powershell
-# Installed via `npx skills add -a antigravity -g`
-$WT = "$HOME\.gemini\antigravity\skills\agent-worktree\scripts\wt.ps1"
+Installed via `npx skills add -a antigravity -g`:
 
-# Deployed locally via `scripts/deploy.ps1` (for contributors)
+```powershell
+$WT = "$HOME\.gemini\antigravity\skills\agent-worktree\scripts\wt.ps1"
+```
+
+Deployed locally via `scripts/deploy.ps1` (for contributors):
+
+```powershell
 $WT = "$HOME\.gemini\config\skills\agent-worktree\scripts\wt.ps1"
 ```
 
