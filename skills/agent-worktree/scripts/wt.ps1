@@ -72,20 +72,43 @@ function Ensure-GitIgnore([string]$repoRoot) {
     }
     $gitignorePath = Join-Path $wtBase ".gitignore"
 
-    if (-not (Test-Path $gitignorePath)) {
+    if (-not (Test-Path -LiteralPath $gitignorePath)) {
         # Write UTF-8 without BOM so Git reliably matches '*' in PowerShell 5.1 and 7+
         [System.IO.File]::WriteAllText($gitignorePath, "*`n")
         Write-Host "Created '$gitignorePath' with '*'." -ForegroundColor DarkGray
         return
     }
 
-    $content = [System.IO.File]::ReadAllText($gitignorePath)
+    $item = Get-Item -LiteralPath $gitignorePath -Force
+    if ($item.Attributes -band [System.IO.FileAttributes]::ReparsePoint) {
+        Write-Warning "Skipped updating '$gitignorePath' because it is a reparse point."
+        return
+    }
+
+    $bytes = [System.IO.File]::ReadAllBytes($gitignorePath)
+    $hasNul = $bytes -contains 0
+    if ($hasNul) {
+        $isBigEndian = ($bytes.Length -ge 2 -and $bytes[0] -eq 0xFE -and $bytes[1] -eq 0xFF)
+        $encoding = if ($isBigEndian) { [System.Text.Encoding]::BigEndianUnicode } else { [System.Text.Encoding]::Unicode }
+        $content = $encoding.GetString($bytes).TrimStart([char]0xFEFF)
+    } else {
+        $content = [System.Text.Encoding]::UTF8.GetString($bytes).TrimStart([char]0xFEFF)
+    }
+
     $effectiveLines = $content -split "`r?`n" | Where-Object { $_ -and ($_ -notmatch '^[ \t]*#') -and ($_ -notmatch '^[ \t]+$') }
     $lastRule = $effectiveLines | Select-Object -Last 1
-    if ($lastRule -notmatch '^\* *$') {
-        $prefix = if ($content -and -not $content.EndsWith("`n")) { "`n" } else { "" }
-        [System.IO.File]::WriteAllText($gitignorePath, "$content$prefix*`n")
-        Write-Host "Added '*' to '$gitignorePath'." -ForegroundColor DarkGray
+    $needsRule = ($lastRule -notmatch '^\* *$')
+
+    if ($hasNul -or $needsRule) {
+        $newContent = $content
+        if ($needsRule) {
+            $prefix = if ($newContent -and -not $newContent.EndsWith("`n")) { "`n" } else { "" }
+            $newContent = "$newContent$prefix*`n"
+        } elseif ($newContent -and -not $newContent.EndsWith("`n")) {
+            $newContent = "$newContent`n"
+        }
+        [System.IO.File]::WriteAllText($gitignorePath, $newContent)
+        Write-Host "Updated '$gitignorePath'." -ForegroundColor DarkGray
     }
 }
 
