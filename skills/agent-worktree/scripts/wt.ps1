@@ -73,6 +73,14 @@ function Ensure-GitIgnore([string]$repoRoot) {
         # Write UTF-8 without BOM so Git reliably matches '*' in PowerShell 5.1 and 7+
         [System.IO.File]::WriteAllText($gitignorePath, "*`n")
         Write-Host "Created '$gitignorePath' with '*'." -ForegroundColor DarkGray
+        return
+    }
+
+    $content = [System.IO.File]::ReadAllText($gitignorePath)
+    if ($content -notmatch '(?m)^\s*\*\s*$') {
+        $prefix = if ($content -and -not $content.EndsWith("`n")) { "`n" } else { "" }
+        [System.IO.File]::WriteAllText($gitignorePath, "$content$prefix*`n")
+        Write-Host "Added '*' to '$gitignorePath'." -ForegroundColor DarkGray
     }
 }
 
@@ -116,6 +124,7 @@ function Save-SessionStore([string]$repoRoot, [hashtable]$store) {
     if (-not (Test-Path $wtBase)) {
         New-Item -ItemType Directory -Path $wtBase -Force | Out-Null
     }
+    Ensure-GitIgnore -repoRoot $repoRoot
     $store | ConvertTo-Json -Depth 5 | Set-Content $path -Encoding UTF8
 }
 
