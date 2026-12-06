@@ -251,7 +251,7 @@ function Invoke-Create {
     if (-not (Test-Path $wtBase)) {
         New-Item -ItemType Directory -Path $wtBase -Force | Out-Null
     }
-    Ensure-GitIgnore -repoRoot $repoRoot
+    Invoke-SafeEnsureGitIgnore -repoRoot $repoRoot
 
     Write-Host "Creating worktree for branch '$Branch' from base '$Base'..." -ForegroundColor Cyan
 
