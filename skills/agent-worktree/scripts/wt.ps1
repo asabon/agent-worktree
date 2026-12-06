@@ -76,6 +76,12 @@ function Ensure-GitIgnore([string]$repoRoot) {
         # Write UTF-8 without BOM so Git reliably matches '*' in PowerShell 5.1 and 7+
         [System.IO.File]::WriteAllText($gitignorePath, "*`n")
         Write-Host "Created '$gitignorePath' with '*'." -ForegroundColor DarkGray
+        return
+    }
+
+    git -C $repoRoot check-ignore -q ".worktrees/.sessions.json"
+    if ($LASTEXITCODE -ne 0) {
+        Write-Warning "'$gitignorePath' already exists but does not ignore managed files under '.worktrees/'. Add '*' to it or exclude '/.worktrees/'."
     }
 }
 
