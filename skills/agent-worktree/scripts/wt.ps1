@@ -265,6 +265,9 @@ function Invoke-Create {
     } else {
         git worktree add -b $Branch $targetPath $Base
     }
+    if ($LASTEXITCODE -ne 0) {
+        throw "Failed to create worktree for branch '$Branch' at '$targetPath'."
+    }
 
     # 環境設定ファイルのコピー
     $envFiles = @(".env", ".env.local", ".env.development")
