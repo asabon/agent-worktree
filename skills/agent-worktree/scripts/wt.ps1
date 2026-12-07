@@ -79,9 +79,12 @@ function Ensure-GitIgnore([string]$repoRoot) {
         return
     }
 
-    git -C $repoRoot check-ignore -q ".worktrees/.sessions.json"
-    if ($LASTEXITCODE -ne 0) {
-        Write-Warning "'$gitignorePath' already exists but does not ignore managed files under '.worktrees/'. Add '*' to it or exclude '/.worktrees/'."
+    foreach ($probe in @(".worktrees/.sessions.json", ".worktrees/.worktree-check/")) {
+        git -C $repoRoot check-ignore -q $probe
+        if ($LASTEXITCODE -ne 0) {
+            Write-Warning "'$gitignorePath' already exists but does not ignore managed files under '.worktrees/'. Add '*' to it or exclude '/.worktrees/'."
+            break
+        }
     }
 }
 
