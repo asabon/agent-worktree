@@ -66,18 +66,33 @@ function Get-WorktreeBaseDir([string]$repoRoot) {
 }
 
 function Ensure-GitIgnore([string]$repoRoot) {
-    $gitignorePath = Join-Path $repoRoot ".gitignore"
-    $entry = "/.worktrees/"
+    $wtBase = Get-WorktreeBaseDir -repoRoot $repoRoot
+    if (-not (Test-Path -LiteralPath $wtBase)) {
+        New-Item -ItemType Directory -Path $wtBase -Force | Out-Null
+    }
+    $gitignorePath = Join-Path $wtBase ".gitignore"
 
-    if (Test-Path $gitignorePath) {
-        $content = Get-Content $gitignorePath -Raw
-        if ($content -notmatch '(?m)^\s*(\/)?\.worktrees(\/)?\s*$') {
-            Add-Content -Path $gitignorePath -Value "`n# Worktree isolate directories`n$entry"
-            Write-Host "Added '$entry' to .gitignore." -ForegroundColor DarkGray
+    if (-not (Test-Path -LiteralPath $gitignorePath)) {
+        # Write UTF-8 without BOM so Git reliably matches '*' in PowerShell 5.1 and 7+
+        [System.IO.File]::WriteAllText($gitignorePath, "*`n")
+        Write-Host "Created '$gitignorePath' with '*'." -ForegroundColor DarkGray
+        return
+    }
+
+    foreach ($probe in @(".worktrees/.sessions.json", ".worktrees/.worktree-check/")) {
+        git -C $repoRoot check-ignore -q $probe
+        if ($LASTEXITCODE -ne 0) {
+            Write-Warning "'$gitignorePath' already exists but does not ignore managed files under '.worktrees/'. Add '*' to it or exclude '/.worktrees/'."
+            break
         }
-    } else {
-        Set-Content -Path $gitignorePath -Value "# Worktree isolate directories`n$entry`n"
-        Write-Host "Created .gitignore with '$entry'." -ForegroundColor DarkGray
+    }
+}
+
+function Invoke-SafeEnsureGitIgnore([string]$repoRoot) {
+    try {
+        Ensure-GitIgnore -repoRoot $repoRoot
+    } catch {
+        Write-Warning "Failed to update .worktrees/.gitignore: $_"
     }
 }
 
@@ -121,6 +136,7 @@ function Save-SessionStore([string]$repoRoot, [hashtable]$store) {
     if (-not (Test-Path $wtBase)) {
         New-Item -ItemType Directory -Path $wtBase -Force | Out-Null
     }
+    Invoke-SafeEnsureGitIgnore -repoRoot $repoRoot
     $store | ConvertTo-Json -Depth 5 | Set-Content $path -Encoding UTF8
 }
 
@@ -238,7 +254,7 @@ function Invoke-Create {
     if (-not (Test-Path $wtBase)) {
         New-Item -ItemType Directory -Path $wtBase -Force | Out-Null
     }
-    Ensure-GitIgnore -repoRoot $repoRoot
+    Invoke-SafeEnsureGitIgnore -repoRoot $repoRoot
 
     Write-Host "Creating worktree for branch '$Branch' from base '$Base'..." -ForegroundColor Cyan
 
@@ -248,6 +264,9 @@ function Invoke-Create {
         git worktree add $targetPath $Branch
     } else {
         git worktree add -b $Branch $targetPath $Base
+    }
+    if ($LASTEXITCODE -ne 0) {
+        throw "Failed to create worktree for branch '$Branch' at '$targetPath'."
     }
 
     # 環境設定ファイルのコピー
@@ -333,6 +352,12 @@ function Invoke-Resume {
     $found = $trees | Where-Object { $_.branch -eq $Branch }
 
     if ($found) {
+        $wtBase = [System.IO.Path]::GetFullPath((Get-WorktreeBaseDir -repoRoot $repoRoot)).TrimEnd('\', '/') + [System.IO.Path]::DirectorySeparatorChar
+        $foundFull = [System.IO.Path]::GetFullPath($found.worktree)
+        $isManagedWorktree = $foundFull.StartsWith($wtBase, [System.StringComparison]::OrdinalIgnoreCase)
+        if ($isManagedWorktree -or $SessionId) {
+            Invoke-SafeEnsureGitIgnore -repoRoot $repoRoot
+        }
         if ($SessionId) {
             Register-Session -repoRoot $repoRoot -sessionId $SessionId -branch $Branch -worktreePath $found.worktree
         }
@@ -343,9 +368,13 @@ function Invoke-Resume {
         return
     }
 
+    Invoke-SafeEnsureGitIgnore -repoRoot $repoRoot
     $targetPath = Get-WorktreePath -repoRoot $repoRoot -branchName $Branch
     Write-Host "Worktree not active. Re-creating at $targetPath..." -ForegroundColor Cyan
     git worktree add $targetPath $Branch
+    if ($LASTEXITCODE -ne 0) {
+        throw "Failed to re-create worktree for branch '$Branch' at '$targetPath'."
+    }
 
     if ($SessionId) {
         Register-Session -repoRoot $repoRoot -sessionId $SessionId -branch $Branch -worktreePath $targetPath
