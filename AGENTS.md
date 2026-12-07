@@ -22,7 +22,7 @@ All AI agents working in this repository must follow the rules below.
    - Upon completion, create a PR following the `agent-worktree` skill instructions and keep the worktree intact for upcoming review feedback.
 
 3. **Cleanup**:
-   - Clean up the worktree environment only after the user instructs you to do so or confirms that the PR has been merged.
+   - Clean up the worktree environment only after the user instructs you to do so or after confirming that the PR has been merged.
 
 > [!TIP]
 > All exact commands and script fallback paths are defined in the **`agent-worktree` skill** (`SKILL.md`). Follow those instructions.
