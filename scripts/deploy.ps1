@@ -1,23 +1,23 @@
 ﻿<#
 .SYNOPSIS
-    agent-worktree スキルを Antigravity のグローバルスキルディレクトリへデプロイするスクリプト
+    Deploy script for installing the agent-worktree skill to the Antigravity global skills directory.
 
 .DESCRIPTION
-    開発リポジトリ内の skills/agent-worktree を、Antigravity のグローバルスキル領域
-    (~/.gemini/config/skills/agent-worktree) に同期・デプロイします。
-    デプロイ後は、PC 内のすべてのプロジェクトでエージェントが agent-worktree スキルを利用可能になります。
+    Syncs and deploys skills/agent-worktree from this development repository to the Antigravity
+    global skills directory (~/.gemini/config/skills/agent-worktree).
+    Once deployed, agents can use the agent-worktree skill across all projects on this machine.
 
 .EXAMPLE
-    # 通常デプロイ（最新コミット状態をデプロイ）
+    # Standard deploy (deploys the latest committed state)
     .\scripts\deploy.ps1
 
-    # 未コミットの作業中（WIP）状態を含めてデプロイ
+    # Include uncommitted work-in-progress (WIP) changes
     .\scripts\deploy.ps1 -Wip
 
-    # デプロイ状態の確認
+    # Check deployment status
     .\scripts\deploy.ps1 -Status
 
-    # シミュレーション実行
+    # Dry-run simulation
     .\scripts\deploy.ps1 -DryRun
 #>
 
@@ -36,7 +36,7 @@ $ErrorActionPreference = "Stop"
 $RepoRoot = [System.IO.Path]::GetFullPath((Join-Path $PSScriptRoot ".."))
 $SkillSourceDir = [System.IO.Path]::Combine($RepoRoot, "skills", "agent-worktree")
 
-# デフォルトの宛先パス: ~/.gemini/config/skills/agent-worktree
+# Default destination path: ~/.gemini/config/skills/agent-worktree
 $DestDir = if ($Dest) { $Dest } else {
     [System.IO.Path]::Combine($HOME, ".gemini", "config", "skills", "agent-worktree")
 }
@@ -126,7 +126,7 @@ try {
 } catch {}
 
 if ($Wip) {
-    # Mode 1: 作業ツリー直接コピー (未コミットのWIP変更を含む)
+    # Mode 1: Direct working tree copy (includes uncommitted WIP changes)
     $deployInfo["ref"] = $currentBranch
     $deployInfo["commit"] = $headCommit
     $deployInfo["commitMessage"] = "Worktree sync based on $currentBranch ($headCommit)"
@@ -149,7 +149,7 @@ if ($Wip) {
         Write-Host "`nℹ️ [Dry-run] Would copy $($sourceFiles.Count) file(s) to $DestDir" -ForegroundColor Magenta
     }
 } else {
-    # Mode 2: Git スナップショット (コミット状態を安全にデプロイ)
+    # Mode 2: Git snapshot (safely deploys committed state)
     $refToUse = if ($Ref) { $Ref } else {
         if ($currentBranch -ne "HEAD") { $currentBranch } else { "HEAD" }
     }
@@ -169,7 +169,7 @@ if ($Wip) {
 
     Write-Host "Mode:        📦 Git snapshot ($refToUse @ $commitHash)" -ForegroundColor Green
 
-    # 未コミット差分の存在通知
+    # Notify if uncommitted changes exist
     $statusOutput = git -C $RepoRoot status --porcelain skills/agent-worktree
     $uncommitted = if ($statusOutput) { ($statusOutput -join "`n").Trim() } else { "" }
     if ($uncommitted -and -not $Ref) {
@@ -182,7 +182,7 @@ if ($Wip) {
     try {
         New-Item -ItemType Directory -Path $tmpDir -Force | Out-Null
         
-        # git archive で指定 ref の skills/agent-worktree を抽出
+        # Extract skills/agent-worktree for the specified ref using git archive
         cmd /c "git -C `"$RepoRoot`" archive $refToUse skills/agent-worktree | tar -x -C `"$tmpDir`""
         
         $extractedDir = [System.IO.Path]::Combine($tmpDir, "skills", "agent-worktree")

@@ -1,10 +1,11 @@
 ﻿<#
 .SYNOPSIS
-    git worktree を用いた環境隔離支援スクリプト (agent-worktree)
+    Workspace isolation helper script using git worktree (agent-worktree).
 
 .DESCRIPTION
-    AI エージェントや開発者がセッションごとに独立した git worktree を作成・管理・再開・PR作成・クリーンアップするためのスクリプトです。
-    Antigravity 等の AI セッション ID (Conversation ID) との自動紐付けに対応しています。
+    Creates, lists, resumes, opens Pull Requests from, and cleans up isolated git worktree
+    environments per session for AI agents and developers.
+    Supports automatic linking with AI session IDs (Conversation IDs) such as Antigravity.
 
 .EXAMPLE
     powershell -File "$HOME\.gemini\config\skills\agent-worktree\scripts\wt.ps1" create -Branch "feat/login-flow" -SessionId "d2c398e9-..."
@@ -43,7 +44,7 @@ function Normalize-Path([string]$p) {
 }
 
 function Get-RepoRoot {
-    # リンクされた worktree 内から実行しても、常にメインリポジトリのルートを返す（bare リポジトリは除外）
+    # Always return the main repository root even when invoked from a linked worktree (excluding bare repositories)
     $lines = @(git worktree list --porcelain 2>$null)
     $first = @()
     foreach ($l in $lines) {
@@ -249,7 +250,7 @@ function Invoke-Create {
         throw "Target directory already exists: $targetPath. Use 'resume' or choose another branch name."
     }
 
-    # 親ディレクトリの作成と .gitignore 確認
+    # Ensure base directory exists and verify .gitignore
     $wtBase = Get-WorktreeBaseDir -repoRoot $repoRoot
     if (-not (Test-Path $wtBase)) {
         New-Item -ItemType Directory -Path $wtBase -Force | Out-Null
@@ -269,7 +270,7 @@ function Invoke-Create {
         throw "Failed to create worktree for branch '$Branch' at '$targetPath'."
     }
 
-    # 環境設定ファイルのコピー
+    # Copy environment config files
     $envFiles = @(".env", ".env.local", ".env.development")
     foreach ($envFile in $envFiles) {
         $srcPath = Join-Path $repoRoot $envFile
@@ -279,7 +280,7 @@ function Invoke-Create {
         }
     }
 
-    # セッションIDの記録
+    # Record session ID
     if ($SessionId) {
         Register-Session -repoRoot $repoRoot -sessionId $SessionId -branch $Branch -worktreePath $targetPath
     }
@@ -306,7 +307,7 @@ function Invoke-List {
         $badge = if ($isMain) { "[MAIN]" } else { "[WORKTREE]" }
         $branchName = if ($tree.branch) { $tree.branch } else { "(detached)" }
 
-        # セッション紐付けの確認
+        # Check session binding
         $linkedSessions = @()
         foreach ($sId in $store.Keys) {
             if ((Normalize-Path $store[$sId].worktreePath) -eq $treePath) {
@@ -333,7 +334,7 @@ function Invoke-List {
 function Invoke-Resume {
     $repoRoot = Get-RepoRoot
 
-    # Branch が指定されておらず、SessionId が指定されている場合はセッション情報から復元
+    # If Branch is omitted and SessionId is provided, resolve from session store
     if (-not $Branch -and $SessionId) {
         $store = Get-SessionStore -repoRoot $repoRoot
         if ($store.ContainsKey($SessionId)) {

@@ -3,24 +3,24 @@ name: prepare-release
 description: Prepare a release for agent-worktree. Analyzes commits and diffs since the last release tag, bumps version in package.json and skills/agent-worktree/SKILL.md, updates CHANGELOG.md, creates a GitHub Draft Release, and opens a release PR.
 ---
 
-# リリース準備スキル (`prepare-release`)
+# Release Preparation Skill (`prepare-release`)
 
-ユーザーから「リリースして」「リリース準備をして」「vX.Y.Z をリリースしたい」等の指示を受けた際に実行する手順です。
-直前リリースタグからのコミット履歴・コード差分を解析してリリースノートを作成し、[`CHANGELOG.md`](../../../CHANGELOG.md) と GitHub Draft Release に反映した上で、リリース用 Pull Request を発行します。
+Run this procedure when the user asks to "prepare a release" or "release vX.Y.Z".
+It analyzes commit history and diffs since the previous release tag, drafts release notes, updates [`CHANGELOG.md`](../../../CHANGELOG.md) and a GitHub Draft Release, and opens a release Pull Request.
 
 ---
 
-## 📋 実行手順
+## 📋 Execution Steps
 
-### 1. リリース前の状態確認 & 差分解析・バージョン決定
+### 1. Pre-Release Check, Diff Analysis & Version Selection
 
-1. **`main` ブランチの最新化を確認**:
+1. **Ensure `main` is up to date**:
    ```powershell
    git switch main
    git pull origin main
    ```
 
-2. **直前タグからの差分解析**:
+2. **Analyze changes since the previous tag**:
    ```powershell
    $prevTag = git describe --tags --abbrev=0 2>$null
    if ($prevTag) {
@@ -32,34 +32,34 @@ description: Prepare a release for agent-worktree. Analyzes commits and diffs si
    }
    ```
 
-3. **バージョン情報の決定**:
-   - ユーザーから明示的なバージョン（例: `0.2.0`）が指定されている場合はそれを使用。
-   - 指定がない場合、セマンティックバージョニングに従い決定：
-     - 新機能（`feat:`）がある場合: マイナーバージョン更新（例: `0.1.0` -> `0.2.0`）
-     - バグ修正やドキュメントのみ（`fix:`, `chore:`, `docs:`）: パッチバージョン更新（例: `0.1.0` -> `0.1.1`）
+3. **Determine the new version**:
+   - Use the explicit version if specified by the user (e.g., `0.2.0`).
+   - Otherwise, follow Semantic Versioning:
+     - New features (`feat:`): minor bump (e.g., `0.1.0` -> `0.2.0`)
+     - Bug fixes or docs/chores only (`fix:`, `chore:`, `docs:`): patch bump (e.g., `0.1.0` -> `0.1.1`)
 
-4. **リリース用ブランチの作成**:
+4. **Create a release branch**:
    ```powershell
    git switch -c "chore/release-vX.Y.Z"
    ```
 
 ---
 
-### 2. ファイル更新 & リリースノート作成
+### 2. Update Files & Create Release Notes
 
-1. **`package.json` の更新**:
-   - `version` フィールドを決定したバージョン（例: `"0.2.0"`）に更新。
+1. **Update `package.json`**:
+   - Set the `version` field to the target version (e.g., `"0.2.0"`).
 
-2. **`skills/agent-worktree/SKILL.md` の更新**:
-   - Frontmatter の `metadata.version` を新しいバージョンに更新。
+2. **Update `skills/agent-worktree/SKILL.md`**:
+   - Update `metadata.version` in the frontmatter to the new version.
 
-3. **`CHANGELOG.md` の更新**:
-   - 導入文の直下に `## [vX.Y.Z] - YYYY-MM-DD` セクションを追加。
-   - `### 🚀 新機能 / Features` や `### 🐛 バグ修正・改善 / Bug Fixes & Improvements` 等のカテゴリ別に見やすく記載。
+3. **Update `CHANGELOG.md`**:
+   - Add a `## [vX.Y.Z] - YYYY-MM-DD` section right below the intro.
+   - Group entries cleanly under categories such as `### 🚀 Features` and `### 🐛 Bug Fixes & Improvements`.
 
-4. **GitHub Draft Release の作成**:
-   - 今回分のリリースノートを一時ファイル（`scratch/release_notes.md`）に書き出す。
-   - 既存のドラフトがあれば削除し、新しいドラフトを作成：
+4. **Create a GitHub Draft Release**:
+   - Write the release notes to a temporary file (`scratch/release_notes.md`).
+   - Remove any existing draft releases and create the new draft:
      ```powershell
      $draftIds = gh api repos/:owner/:repo/releases --jq '.[] | select(.draft == true) | .id'
      foreach ($id in $draftIds) {
@@ -69,7 +69,7 @@ description: Prepare a release for agent-worktree. Analyzes commits and diffs si
      Remove-Item "scratch/release_notes.md" -Force
      ```
 
-5. **コミット & PR 作成**:
+5. **Commit & Create PR**:
    ```powershell
    git add package.json skills/agent-worktree/SKILL.md CHANGELOG.md
    git commit -m "chore: release vX.Y.Z"
@@ -77,6 +77,5 @@ description: Prepare a release for agent-worktree. Analyzes commits and diffs si
    gh pr create --title "chore: release vX.Y.Z" --body "Release vX.Y.Z preparation."
    ```
 
-6. **ユーザーへの報告**:
-   - 作成した PR の URL と、GitHub Draft Release の状態をユーザーに報告します。
-
+6. **Report to the User**:
+   - Share the created PR URL and the GitHub Draft Release status with the user.

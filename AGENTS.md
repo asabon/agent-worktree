@@ -1,28 +1,28 @@
 # AGENTS.md
 
-このリポジトリで作業するすべての AI エージェントは、以下のルールに従ってください。
+All AI agents working in this repository must follow the rules below.
 
-## ⚠️ ブランチ保護と作業原則（厳守）
+## ⚠️ Branch Protection & Core Principles (Strict)
 
-- **`main` ブランチへの直接 push および直接のコード変更は禁止**されています。
-- **AI による勝手な `main` へのマージは禁止**です。すべてのコード変更は専用のトピックブランチで作業し、**Pull Request（PR）を作成するところまで**を担当してください。
-- PR のレビュー、承認、および `main` へのマージ操作は必ず**ユーザー自身が行います**。
+- **Direct pushes and direct code edits on the `main` branch are prohibited.**
+- **Autonomous merging into `main` by AI is prohibited.** Perform all changes on a dedicated topic branch and stop after **creating a Pull Request (PR)**.
+- PR review, approval, and merging into `main` must always be performed **by the user**.
 
 ---
 
-## ワークフローのルール
+## Workflow Rules
 
-1. **作業環境の確認と隔離**:
-   - コードやファイルの変更を伴う作業を開始・再開する際は、必ず **`agent-worktree` スキル** を参照し、専用の作業環境（git worktree）を確認・準備してください。
-   - ファイル変更を伴わない調査・質問応答は、メインツリーのまま実施して構いません。
-   - 新規タスクの際は、勝手に環境を作らず「専用の worktree を作成して作業環境を隔離しますか？それともメインツリーで（トピックブランチを作成・切り替えて）作業しますか？」とユーザーに確認してください。メインツリーでの作業を選択した場合も、`main` ブランチのまま直接変更せず、必ずトピックブランチへ切り替えてから作業してください。
+1. **Check and Isolate the Workspace**:
+   - Before starting or resuming any task that modifies code or files, consult the **`agent-worktree` skill** and prepare a dedicated `git worktree` environment.
+   - Read-only investigations and Q&A without file changes may be performed in the main tree.
+   - For new tasks, do not create an environment automatically—ask the user: "Would you like to create a dedicated worktree to isolate the workspace, or work directly in the main tree (by creating and switching to a topic branch)?" Even if the user chooses the main tree, always create and switch to a topic branch instead of editing on `main`.
 
-2. **作業と PR 作成**:
-   - worktree が作成されたら、その隔離ディレクトリ内で実装・テストを行ってください。
-   - 実装完了時は `agent-worktree` スキルの手順に従って PR を作成し、レビュー指摘対応に備えて worktree は保持してください。
+2. **Work & PR Creation**:
+   - Once the worktree is created, perform all implementation and testing inside that isolated directory.
+   - Upon completion, create a PR following the `agent-worktree` skill instructions and keep the worktree intact for upcoming review feedback.
 
-3. **クリーンアップ**:
-   - ユーザーから指示があった場合、または PR がマージされたことを確認した後に環境をクリーンアップしてください。
+3. **Cleanup**:
+   - Clean up the worktree environment only after the user instructs you to do so or confirms that the PR has been merged.
 
 > [!TIP]
-> 具体的なコマンドやスクリプトパス（ローカル／グローバルのフォールバック）は、すべて **`agent-worktree` スキル**（`SKILL.md`）に定義されています。そちらの手順に従って実行してください。
+> All exact commands and script fallback paths are defined in the **`agent-worktree` skill** (`SKILL.md`). Follow those instructions.
