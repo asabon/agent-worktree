@@ -3,36 +3,36 @@ name: publish-release
 description: Publish a release for agent-worktree. Tags main branch, publishes the GitHub Release, and automatically deploys the released version to Antigravity global skills directory.
 ---
 
-# リリース公開スキル (`publish-release`)
+# Release Publishing Skill (`publish-release`)
 
-ユーザーから「リリース PR をマージしました」「公開してください」と指示された際に実行する手順です。
-リリースタグを作成・push し、GitHub Release を公開し、Antigravity のグローバルスキル領域へ最新のリリース版を自動デプロイします。
+Run this procedure when the user confirms "I merged the release PR" or asks to "publish the release".
+It creates and pushes the release tag, publishes the GitHub Release, and deploys the latest released version to the Antigravity global skills directory.
 
 ---
 
-## 📋 実行手順
+## 📋 Execution Steps
 
-### 1. `main` ブランチの最新化 & トピックブランチの整理
+### 1. Update `main` & Clean Up Topic Branch
 
 ```powershell
 git switch main
 git pull origin main
 git fetch --prune
-# 不要になったリリースブランチがあれば削除
+# Delete the merged release branch if it still exists
 git branch -D chore/release-vX.Y.Z 2>$null
 ```
 
 ---
 
-### 2. リリースタグの作成 & push
+### 2. Create & Push the Release Tag
 
-1. `package.json` からバージョン番号を取得：
+1. Read the version from `package.json`:
    ```powershell
    $version = (Get-Content package.json -Raw | ConvertFrom-Json).version
    $tag = "v$version"
    ```
 
-2. タグを作成してリモートへ push：
+2. Create and push the tag:
    ```powershell
    git tag $tag
    git push origin $tag
@@ -40,43 +40,42 @@ git branch -D chore/release-vX.Y.Z 2>$null
 
 ---
 
-### 3. GitHub Release の公開
+### 3. Publish the GitHub Release
 
-Draft Release を正式な Release として公開に切り替えます：
+Convert the Draft Release into a published Release:
 
 ```powershell
-# Draft Release の ID を取得して公開フラグを更新
+# Find the Draft Release ID and set draft=false
 $releaseId = gh api repos/:owner/:repo/releases --jq ".[] | select(.tag_name == '$tag') | .id"
 if ($releaseId) {
     gh api -X PATCH "repos/:owner/:repo/releases/$releaseId" -f draft=false
     Write-Host "Published GitHub Release $tag successfully!" -ForegroundColor Green
 } else {
-    # ドラフトが見つからない場合は直接作成
+    # Fallback: create directly if no draft exists
     gh release create $tag --title $tag --notes "Release $tag"
 }
 ```
 
 ---
 
-### 4. グローバルスキル領域への最新版デプロイ
+### 4. Deploy Latest Version to Global Skills Directory
 
-リリースされた正式なバージョンを、PC 全体の Antigravity グローバルスキル領域へデプロイします：
+Deploy the newly released version to the local Antigravity global skills directory:
 
 ```powershell
 powershell -ExecutionPolicy Bypass -File .\scripts\deploy.ps1
 ```
 
-- デプロイ結果のステータスを確認：
+- Check deployment status:
   ```powershell
   powershell -ExecutionPolicy Bypass -File .\scripts\deploy.ps1 -Status
   ```
 
 ---
 
-### 5. 完了報告
+### 5. Report Completion
 
-ユーザーへ以下を報告します：
-- リリースタグ: `vX.Y.Z`
+Report the following to the user:
+- Release tag: `vX.Y.Z`
 - GitHub Release URL: `https://github.com/:owner/:repo/releases/tag/vX.Y.Z`
-- グローバルスキルへの最新版デプロイ完了の旨
-
+- Confirmation that the latest version has been deployed to the global skills directory
