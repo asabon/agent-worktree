@@ -8,7 +8,7 @@
 
 [English](README.md) | **日本語**
 
-AI エージェントのセッションごとに `git worktree` を用いて作業環境を安全に隔離し、レビュー指摘への迅速な対応やマージ後のクリーンアップまでを支援する Skill です。
+AI エージェントのセッションごとに `git worktree` を用いて作業環境を安全に隔離し、セッション追跡・作業再開・マージ後のクリーンアップまでを支援する Skill です。
 
 > [!NOTE]
 > **現在の対応環境**: 本バージョンは **Windows + Google Antigravity** に最適化されています。（macOS/Linux や Claude Code 等への対応は順次拡張予定です）
@@ -20,7 +20,6 @@ AI エージェントのセッションごとに `git worktree` を用いて作�
 - **必要なツール**: 
   - Git
   - Node.js / npm（※ `npx skills add` によるインストールを利用する場合）
-  - GitHub CLI (`gh`)（※ PR 自動作成や正確な PR 状態検出を利用する場合）
 
 ## 特徴
 
@@ -28,8 +27,8 @@ AI エージェントのセッションごとに `git worktree` を用いて作�
 - **ワンコマンドで導入可能**: `npx skills add asabon/agent-worktree` により、PC 全体のグローバル環境や各プロジェクトへ簡単にインストール可能。
 - **安全な隔離**: リポジトリ直下の `.worktrees/<branch-name>`（`.gitignore` 対象）に worktree を作成するため、Antigravity のワークスペーススコープ内で安全に動作。
 - **セッション自動追跡**: AI の Conversation ID と worktree を紐付け管理。セッション切り替え時でも自分の環境を即座に自動特定（`current` / `resume`）。
-- **レビュー指摘への対応 (Resume)**: PR 作成後も環境を保持し、指摘が入った際は即座にその環境で作業を再開可能。
-- **安全なクリーンアップ**: PR がマージされた後にマージ済みの環境を一括削除（`cleanup -Merged`）。（※ squash merge された PR の検出には `gh` が必要です。`gh` がない場合は `git branch --merged` にフォールバックするため、squash merge 済みの worktree が残る場合があります）
+- **作業の再開 (Resume)**: worktree を保持したまま、別セッションや追加修正のために即座にその環境で作業を再開可能。
+- **安全なクリーンアップ**: `git branch --merged` を用いてマージ済みの環境を一括削除（`cleanup -Merged`）。
 
 ## ディレクトリ構成
 
@@ -76,8 +75,8 @@ npx skills add asabon/agent-worktree
 
 1. **環境確認**: セッション開始時に `current -SessionId <id>` で既存環境の有無を確認。
 2. **作業場所の選択**: 既存環境がなくコード変更を伴う場合は、ユーザーに worktree 隔離かメインツリー作業かを確認。
-3. **作業とPR**: worktree 内で作業し、完了時に `pr` で PR 作成（worktree は保持）。
-4. **お掃除**: PR マージ後に `cleanup -Merged` で安全に一括削除。
+3. **作業とコミット**: worktree 内で実装・テスト・コミットを行う（worktree はセッションを跨いで保持）。
+4. **お掃除**: ブランチのマージ後に `cleanup -Merged`（または `cleanup -Branch <branch>`）で不要な環境を安全に削除。
 
 ### スクリプトのコマンド一覧
 
@@ -105,15 +104,12 @@ powershell -File $WT create -Branch "feat/my-new-feature" -SessionId "<conversat
 # 3. 現在の Worktree 一覧を表示
 powershell -File $WT list
 
-# 4. 作業再開（レビュー指摘対応など）
+# 4. 作業再開（別セッションや追加修正など）
 powershell -File $WT resume -SessionId "<conversation-id>"
 # または
 powershell -File $WT resume -Branch "feat/my-new-feature"
 
-# 5. PR 作成（GitHub CLI 連携）※ worktree ディレクトリ内で実行
-powershell -File $WT pr -Title "feat: add my new feature" -Body "詳細な説明"
-
-# 6. クリーンアップ
+# 5. クリーンアップ
 powershell -File $WT cleanup -Merged
 # または個別削除
 powershell -File $WT cleanup -Branch "feat/my-new-feature"

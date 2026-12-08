@@ -19,7 +19,7 @@ All AI agents working in this repository must follow the rules below.
 
 2. **Work & PR Creation**:
    - Once the worktree is created, perform all implementation and testing inside that isolated directory.
-   - Upon completion, create a PR following the `agent-worktree` skill instructions and keep the worktree intact for upcoming review feedback.
+   - Upon completion, create a PR (e.g., via `gh pr create` or your workflow skill) and keep the worktree intact for upcoming review feedback.
 
 3. **Cleanup**:
    - Clean up the worktree environment only after the user instructs you to do so or after confirming that the PR has been merged.
