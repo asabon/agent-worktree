@@ -376,7 +376,10 @@ function Invoke-Cleanup {
     if ($Merged) {
         Write-Host "Scanning for merged worktrees..." -ForegroundColor Cyan
         $cleanedCount = 0
-        $mergedBranches = (git branch --merged $Base) | ForEach-Object { $_.Trim().TrimStart('*').Trim() }
+        $mergedBranches = @(git branch --merged $Base --format="%(refname:short)") | ForEach-Object { $_.Trim() } | Where-Object { $_ }
+        if ($LASTEXITCODE -ne 0) {
+            throw "Failed to list branches merged into '$Base'."
+        }
 
         foreach ($tree in $trees) {
             $treePath = Normalize-Path $tree.worktree
