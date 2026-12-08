@@ -8,7 +8,7 @@
 
 **English** | [日本語](README.ja.md)
 
-An AI agent skill that isolates each session's workspace using `git worktree`, supporting automatic session tracking, PR creation, review-feedback resumption, and post-merge cleanup.
+An AI agent skill that isolates each session's workspace using `git worktree`, supporting automatic session tracking, resumption, and post-merge cleanup.
 
 > [!NOTE]
 > **Supported Environment**: This version is optimized for **Windows + Google Antigravity**. (Support for macOS/Linux and other agents such as Claude Code is planned for future releases.)
@@ -20,7 +20,6 @@ An AI agent skill that isolates each session's workspace using `git worktree`, s
 - **Required Tools**:
   - Git
   - Node.js / npm *(Required for installing via `npx skills add`)*
-  - GitHub CLI (`gh`) *(Required for automated PR creation and accurate PR-state detection)*
 
 ## Features
 
@@ -28,8 +27,8 @@ An AI agent skill that isolates each session's workspace using `git worktree`, s
 - **One-Command Installation**: Easily install globally or per-project via `npx skills add asabon/agent-worktree`.
 - **Safe Isolation**: Creates worktrees under `.worktrees/<branch-name>` (listed in `.gitignore`) at the repository root so everything stays safely within Antigravity's workspace scope.
 - **Automatic Session Tracking**: Links AI Conversation IDs to worktrees, allowing the agent to immediately locate its environment even after switching sessions (`current` / `resume`).
-- **Review-Ready Resumption (`resume`)**: Keeps the worktree intact after PR creation so you can jump right back in to address review comments.
-- **Safe Cleanup**: Batch-removes merged worktrees after PRs are merged (`cleanup -Merged`). *(Requires `gh` to detect squash-merged PRs; without `gh`, it falls back to `git branch --merged`, which may leave squash-merged worktrees in place.)*
+- **Session Resumption (`resume`)**: Keeps the worktree intact across sessions so you can jump right back in to continue work or follow-up fixes.
+- **Safe Cleanup**: Batch-removes merged worktrees using `git branch --merged` (`cleanup -Merged`), while protecting active session-linked worktrees by default unless `-Force` is passed. *(Note: `cleanup -Merged` skips worktrees whose topic branches were squash-merged because their tips are not ancestors of the base branch; use `cleanup -Branch <branch>` for squash-merged or session-linked worktrees.)*
 
 ## Directory Structure
 
@@ -76,8 +75,8 @@ npx skills add asabon/agent-worktree
 
 1. **Check Environment**: At session start, run `current -SessionId <id>` to check for an existing worktree.
 2. **Choose Workspace**: If none exists and file changes are needed, ask the user whether to isolate in a worktree or work on a topic branch in the main tree.
-3. **Work & PR**: Implement and test inside the worktree, then create a PR with `pr` (the worktree is preserved).
-4. **Cleanup**: After the PR is merged, run `cleanup -Merged` to safely remove merged environments.
+3. **Work & Commit**: Implement, test, and commit inside the worktree (the worktree is preserved across sessions).
+4. **Cleanup**: After the branch is merged, run `cleanup -Branch <branch>` (recommended for session-linked or squash-merged branches) or `cleanup -Merged`. *(Note: `cleanup -Merged` checks the local base ref and may skip a worktree if the merge exists only on the remote; update your local base ref or pass an up-to-date ref such as `-Base origin/main` first.)*
 
 ### Script Commands
 
@@ -105,15 +104,12 @@ powershell -File $WT create -Branch "feat/my-new-feature" -SessionId "<conversat
 # 3. List active worktrees
 powershell -File $WT list
 
-# 4. Resume work (e.g., to address review comments)
+# 4. Resume work (e.g., in a new session or for follow-up fixes)
 powershell -File $WT resume -SessionId "<conversation-id>"
 # or by branch name
 powershell -File $WT resume -Branch "feat/my-new-feature"
 
-# 5. Create a PR (via GitHub CLI) *Run inside the worktree directory
-powershell -File $WT pr -Title "feat: add my new feature" -Body "Detailed description"
-
-# 6. Cleanup
+# 5. Cleanup
 powershell -File $WT cleanup -Merged
 # or remove a specific branch worktree
 powershell -File $WT cleanup -Branch "feat/my-new-feature"

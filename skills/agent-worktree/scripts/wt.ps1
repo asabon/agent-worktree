@@ -3,7 +3,7 @@
     Workspace isolation helper script using git worktree (agent-worktree).
 
 .DESCRIPTION
-    Creates, lists, resumes, opens Pull Requests from, and cleans up isolated git worktree
+    Creates, lists, resumes, and cleans up isolated git worktree
     environments per session for AI agents and developers.
     Supports automatic linking with AI session IDs (Conversation IDs) such as Antigravity.
 
@@ -12,7 +12,6 @@
     powershell -File "$HOME\.gemini\config\skills\agent-worktree\scripts\wt.ps1" current -SessionId "d2c398e9-..."
     powershell -File "$HOME\.gemini\config\skills\agent-worktree\scripts\wt.ps1" list
     powershell -File "$HOME\.gemini\config\skills\agent-worktree\scripts\wt.ps1" resume -SessionId "d2c398e9-..."
-    powershell -File "$HOME\.gemini\config\skills\agent-worktree\scripts\wt.ps1" pr -Title "Add login flow" -Body "Implements authentication"
     powershell -File "$HOME\.gemini\config\skills\agent-worktree\scripts\wt.ps1" cleanup -Branch "feat/login-flow"
     powershell -File "$HOME\.gemini\config\skills\agent-worktree\scripts\wt.ps1" cleanup -Merged
 #>
@@ -20,7 +19,7 @@
 [CmdletBinding()]
 param(
     [Parameter(Position = 0, Mandatory = $true)]
-    [ValidateSet("create", "list", "resume", "pr", "cleanup", "current")]
+    [ValidateSet("create", "list", "resume", "cleanup", "current")]
     [string]$Action,
 
     [Parameter(Position = 1)]
@@ -28,9 +27,6 @@ param(
 
     [string]$SessionId,
     [string]$Base = "main",
-    [string]$Title,
-    [string]$Body,
-    [switch]$Draft,
     [switch]$Merged,
     [switch]$Force
 )
@@ -299,8 +295,6 @@ function Invoke-List {
     Write-Host "`nActive Git Worktrees:" -ForegroundColor Cyan
     Write-Host ("-" * 80) -ForegroundColor Gray
 
-    $hasGh = (Get-Command gh -ErrorAction SilentlyContinue) -ne $null
-
     foreach ($tree in $trees) {
         $treePath = Normalize-Path $tree.worktree
         $isMain = ($treePath -eq $repoRoot)
@@ -316,17 +310,7 @@ function Invoke-List {
         }
         $sessionStr = if ($linkedSessions.Count -gt 0) { " (Sessions: $($linkedSessions -join ', '))" } else { "" }
 
-        $prStatus = ""
-        if ($hasGh -and $tree.branch -and -not $isMain) {
-            try {
-                $prInfo = gh pr view $tree.branch --json state,number,url,baseRefName 2>$null | ConvertFrom-Json
-                if ($prInfo) {
-                    $prStatus = " | PR #$($prInfo.number): $($prInfo.state) (base: $($prInfo.baseRefName))"
-                }
-            } catch {}
-        }
-
-        Write-Host ("{0,-10} {1,-25} {2}{3}{4}" -f $badge, $branchName, $tree.worktree, $sessionStr, $prStatus)
+        Write-Host ("{0,-10} {1,-25} {2}{3}" -f $badge, $branchName, $tree.worktree, $sessionStr)
     }
     Write-Host ("-" * 80) -ForegroundColor Gray
 }
@@ -385,74 +369,34 @@ function Invoke-Resume {
     Write-Host $targetPath -ForegroundColor Yellow
 }
 
-function Invoke-Pr {
-    $currentDir = (Get-Location).Path
-    $repoRoot = Get-RepoRoot
-
-    if ($currentDir -eq $repoRoot) {
-        Write-Warning "You are in the main repository root. Usually 'pr' is invoked inside a worktree."
-    }
-
-    if (-not (Get-Command gh -ErrorAction SilentlyContinue)) {
-        throw "GitHub CLI (gh) is required to create a PR automatically. Please install gh or create the PR manually."
-    }
-
-    $currentBranch = (git branch --show-current).Trim()
-    if (-not $currentBranch -or $currentBranch -eq "main" -or $currentBranch -eq "master") {
-        throw "Cannot create PR from branch '$currentBranch'."
-    }
-
-    Write-Host "Checking git status in $currentDir (branch: $currentBranch)..." -ForegroundColor Cyan
-
-    Write-Host "Pushing to remote origin/$currentBranch..." -ForegroundColor Cyan
-    git push -u origin $currentBranch
-
-    $ghArgs = @("pr", "create", "--head", $currentBranch)
-    if ($Title) { $ghArgs += @("--title", $Title) }
-    if ($Body) { $ghArgs += @("--body", $Body) }
-    if ($Draft) { $ghArgs += "--draft" }
-    if (-not $Title -and -not $Body) { $ghArgs += "--fill" }
-
-    Write-Host "Executing: gh $($ghArgs -join ' ')" -ForegroundColor Cyan
-    $prOutput = & gh @ghArgs
-
-    Write-Host "`nPull Request created successfully!" -ForegroundColor Green
-    Write-Host $prOutput -ForegroundColor Yellow
-    Write-Host "`n[Notice] Worktree is preserved for upcoming review feedback." -ForegroundColor Cyan
-    Write-Host "Location: $currentDir"
-}
-
 function Invoke-Cleanup {
     $repoRoot = Get-RepoRoot
     $trees = Get-AllWorktrees
-    $hasGh = (Get-Command gh -ErrorAction SilentlyContinue) -ne $null
 
     if ($Merged) {
         Write-Host "Scanning for merged worktrees..." -ForegroundColor Cyan
         $cleanedCount = 0
+        $store = Get-SessionStore -repoRoot $repoRoot
+        $activeSessionPaths = @{}
+        foreach ($sId in $store.Keys) {
+            $p = Normalize-Path $store[$sId].worktreePath
+            if ($p) { $activeSessionPaths[$p] = $true }
+        }
+
+        $mergedBranches = @(git branch --no-column --merged $Base --format="%(refname:lstrip=2)") | ForEach-Object { $_.Trim() } | Where-Object { $_ }
+        if ($LASTEXITCODE -ne 0) {
+            throw "Failed to list branches merged into '$Base'."
+        }
 
         foreach ($tree in $trees) {
             $treePath = Normalize-Path $tree.worktree
             if ($treePath -eq $repoRoot -or -not $tree.branch) { continue }
 
-            $isMerged = $false
-            if ($hasGh) {
-                try {
-                    $prInfo = gh pr view $tree.branch --json state 2>$null | ConvertFrom-Json
-                    if ($prInfo -and $prInfo.state -eq "MERGED") {
-                        $isMerged = $true
-                    }
-                } catch {}
-            }
-
-            if (-not $isMerged) {
-                $mergedBranches = (git branch --merged $Base) | ForEach-Object { $_.Trim().TrimStart('*').Trim() }
-                if ($mergedBranches -contains $tree.branch) {
-                    $isMerged = $true
+            if ($mergedBranches -contains $tree.branch) {
+                if (-not $Force -and $activeSessionPaths.ContainsKey($treePath)) {
+                    Write-Host "Skipped active session worktree: $($tree.worktree) (branch: $($tree.branch)). Use -Branch '$($tree.branch)' or -Force to remove." -ForegroundColor DarkGray
+                    continue
                 }
-            }
-
-            if ($isMerged) {
                 Write-Host "Removing merged worktree: $($tree.worktree) (branch: $($tree.branch))..." -ForegroundColor Yellow
                 git worktree remove $tree.worktree $(if ($Force) { "--force" } else { $null })
                 if ($LASTEXITCODE -ne 0) {
@@ -461,6 +405,9 @@ function Invoke-Cleanup {
                 }
                 Unregister-Session -repoRoot $repoRoot -targetBranchOrPath $tree.worktree
                 git branch -d $tree.branch 2>$null
+                if ($LASTEXITCODE -ne 0) {
+                    Write-Warning "Local branch '$($tree.branch)' was not deleted (e.g. not merged into current HEAD). Use 'git branch -D $($tree.branch)' if intended."
+                }
                 $cleanedCount++
             }
         }
@@ -476,8 +423,18 @@ function Invoke-Cleanup {
     if (-not $target) {
         $targetPath = Get-WorktreePath -repoRoot $repoRoot -branchName $Branch
         if (Test-Path $targetPath) {
-            Write-Host "Removing dangling worktree path: $targetPath" -ForegroundColor Yellow
+            Write-Host "Attempting to remove dangling worktree path: $targetPath" -ForegroundColor Yellow
             git worktree remove $targetPath $(if ($Force) { "--force" } else { $null })
+            if ($LASTEXITCODE -ne 0) {
+                $normTarget = Normalize-Path $targetPath
+                $isRegistered = ($trees | Where-Object { (Normalize-Path $_.worktree) -eq $normTarget }) -ne $null
+                if ($isRegistered) {
+                    throw "Failed to remove worktree '$targetPath'. Commit or discard changes, or pass -Force."
+                }
+                Unregister-Session -repoRoot $repoRoot -targetBranchOrPath $targetPath
+                Write-Warning "Directory '$targetPath' is not registered as a git worktree and was not removed; cleared any stale session association. Remove the directory manually if no longer needed."
+                return
+            }
             Unregister-Session -repoRoot $repoRoot -targetBranchOrPath $targetPath
             return
         }
@@ -490,6 +447,9 @@ function Invoke-Cleanup {
 
     Write-Host "Removing worktree at: $($target.worktree)..." -ForegroundColor Yellow
     git worktree remove $target.worktree $(if ($Force) { "--force" } else { $null })
+    if ($LASTEXITCODE -ne 0) {
+        throw "Failed to remove worktree '$($target.worktree)'. Commit or discard changes, or pass -Force."
+    }
     Unregister-Session -repoRoot $repoRoot -targetBranchOrPath $target.worktree
 
     try {
@@ -508,7 +468,6 @@ switch ($Action) {
     "current" { Invoke-Current }
     "list"    { Invoke-List }
     "resume"  { Invoke-Resume }
-    "pr"      { Invoke-Pr }
     "cleanup" { Invoke-Cleanup }
 }
 
