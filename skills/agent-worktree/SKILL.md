@@ -102,12 +102,13 @@ powershell -ExecutionPolicy Bypass -File $WT resume -Branch "<type>/<descriptive
 Once the branch is merged into the base branch, remove the unneeded worktree:
 
 ```powershell
-# Batch-remove all merged worktrees (detected via git branch --merged)
-powershell -ExecutionPolicy Bypass -File $WT cleanup -Merged
-
-# Or remove a specific branch worktree
+# Remove a specific branch worktree (recommended for session-linked or squash-merged branches)
 powershell -ExecutionPolicy Bypass -File $WT cleanup -Branch "<type>/<descriptive-name>"
+
+# Batch-remove merged worktrees without active sessions (detected via local git branch --merged)
+powershell -ExecutionPolicy Bypass -File $WT cleanup -Merged
 ```
+- `cleanup -Merged` skips worktrees linked to active sessions by default (since a newly created worktree starts at the base branch before any commits) unless `-Force` is passed, and checks the local `-Base` ref (default `main`). For squash-merged or session-linked worktrees, use `cleanup -Branch "<type>/<descriptive-name>"`.
 
 ### 6. List Active Worktrees (`list`)
 

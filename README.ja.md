@@ -28,7 +28,7 @@ AI エージェントのセッションごとに `git worktree` を用いて作�
 - **安全な隔離**: リポジトリ直下の `.worktrees/<branch-name>`（`.gitignore` 対象）に worktree を作成するため、Antigravity のワークスペーススコープ内で安全に動作。
 - **セッション自動追跡**: AI の Conversation ID と worktree を紐付け管理。セッション切り替え時でも自分の環境を即座に自動特定（`current` / `resume`）。
 - **作業の再開 (Resume)**: worktree を保持したまま、別セッションや追加修正のために即座にその環境で作業を再開可能。
-- **安全なクリーンアップ**: `git branch --merged` を用いてマージ済みの環境を一括削除（`cleanup -Merged`）。
+- **安全なクリーンアップ**: `git branch --merged` を用いてマージ済みの環境を一括削除（`cleanup -Merged`）。アクティブなセッションが紐付く worktree は `-Force` 指定時を除き保護されます。（※ squash merge されたブランチは先端コミットがベースブランチの祖先にならないため `cleanup -Merged` ではスキップされます。squash merge 済みやセッション紐付き worktree の削除には `cleanup -Branch <branch>` を使用してください。）
 
 ## ディレクトリ構成
 
@@ -76,7 +76,7 @@ npx skills add asabon/agent-worktree
 1. **環境確認**: セッション開始時に `current -SessionId <id>` で既存環境の有無を確認。
 2. **作業場所の選択**: 既存環境がなくコード変更を伴う場合は、ユーザーに worktree 隔離かメインツリー作業かを確認。
 3. **作業とコミット**: worktree 内で実装・テスト・コミットを行う（worktree はセッションを跨いで保持）。
-4. **お掃除**: ブランチのマージ後に `cleanup -Merged`（または `cleanup -Branch <branch>`）で不要な環境を安全に削除。
+4. **お掃除**: ブランチのマージ後に `cleanup -Branch <branch>`（セッション紐付き・squash merge 済みブランチに推奨）または `cleanup -Merged` で不要な環境を安全に削除。（※ `cleanup -Merged` はローカルのベース参照を確認するため、リモート側でのみマージされている場合はスキップされることがあります。事前にローカルのベースブランチを更新するか、`-Base origin/main` のように最新の参照を指定してください。）
 
 ### スクリプトのコマンド一覧
 

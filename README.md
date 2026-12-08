@@ -28,7 +28,7 @@ An AI agent skill that isolates each session's workspace using `git worktree`, s
 - **Safe Isolation**: Creates worktrees under `.worktrees/<branch-name>` (listed in `.gitignore`) at the repository root so everything stays safely within Antigravity's workspace scope.
 - **Automatic Session Tracking**: Links AI Conversation IDs to worktrees, allowing the agent to immediately locate its environment even after switching sessions (`current` / `resume`).
 - **Session Resumption (`resume`)**: Keeps the worktree intact across sessions so you can jump right back in to continue work or follow-up fixes.
-- **Safe Cleanup**: Batch-removes merged worktrees using `git branch --merged` (`cleanup -Merged`).
+- **Safe Cleanup**: Batch-removes merged worktrees using `git branch --merged` (`cleanup -Merged`), while protecting active session-linked worktrees by default unless `-Force` is passed. *(Note: `cleanup -Merged` skips worktrees whose topic branches were squash-merged because their tips are not ancestors of the base branch; use `cleanup -Branch <branch>` for squash-merged or session-linked worktrees.)*
 
 ## Directory Structure
 
@@ -76,7 +76,7 @@ npx skills add asabon/agent-worktree
 1. **Check Environment**: At session start, run `current -SessionId <id>` to check for an existing worktree.
 2. **Choose Workspace**: If none exists and file changes are needed, ask the user whether to isolate in a worktree or work on a topic branch in the main tree.
 3. **Work & Commit**: Implement, test, and commit inside the worktree (the worktree is preserved across sessions).
-4. **Cleanup**: After the branch is merged, run `cleanup -Merged` (or `cleanup -Branch <branch>`) to safely remove unneeded environments.
+4. **Cleanup**: After the branch is merged, run `cleanup -Branch <branch>` (recommended for session-linked or squash-merged branches) or `cleanup -Merged`. *(Note: `cleanup -Merged` checks the local base ref and may skip a worktree if the merge exists only on the remote; update your local base ref or pass an up-to-date ref such as `-Base origin/main` first.)*
 
 ### Script Commands
 

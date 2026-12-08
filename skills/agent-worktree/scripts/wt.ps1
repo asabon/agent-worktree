@@ -376,7 +376,14 @@ function Invoke-Cleanup {
     if ($Merged) {
         Write-Host "Scanning for merged worktrees..." -ForegroundColor Cyan
         $cleanedCount = 0
-        $mergedBranches = @(git branch --merged $Base --format="%(refname:short)") | ForEach-Object { $_.Trim() } | Where-Object { $_ }
+        $store = Get-SessionStore -repoRoot $repoRoot
+        $activeSessionPaths = @{}
+        foreach ($sId in $store.Keys) {
+            $p = Normalize-Path $store[$sId].worktreePath
+            if ($p) { $activeSessionPaths[$p] = $true }
+        }
+
+        $mergedBranches = @(git branch --no-column --merged $Base --format="%(refname:lstrip=2)") | ForEach-Object { $_.Trim() } | Where-Object { $_ }
         if ($LASTEXITCODE -ne 0) {
             throw "Failed to list branches merged into '$Base'."
         }
@@ -386,6 +393,10 @@ function Invoke-Cleanup {
             if ($treePath -eq $repoRoot -or -not $tree.branch) { continue }
 
             if ($mergedBranches -contains $tree.branch) {
+                if (-not $Force -and $activeSessionPaths.ContainsKey($treePath)) {
+                    Write-Host "Skipped active session worktree: $($tree.worktree) (branch: $($tree.branch)). Use -Branch '$($tree.branch)' or -Force to remove." -ForegroundColor DarkGray
+                    continue
+                }
                 Write-Host "Removing merged worktree: $($tree.worktree) (branch: $($tree.branch))..." -ForegroundColor Yellow
                 git worktree remove $tree.worktree $(if ($Force) { "--force" } else { $null })
                 if ($LASTEXITCODE -ne 0) {
