@@ -405,6 +405,9 @@ function Invoke-Cleanup {
                 }
                 Unregister-Session -repoRoot $repoRoot -targetBranchOrPath $tree.worktree
                 git branch -d $tree.branch 2>$null
+                if ($LASTEXITCODE -ne 0) {
+                    Write-Warning "Local branch '$($tree.branch)' was not deleted (e.g. not merged into current HEAD). Use 'git branch -D $($tree.branch)' if intended."
+                }
                 $cleanedCount++
             }
         }
@@ -420,10 +423,17 @@ function Invoke-Cleanup {
     if (-not $target) {
         $targetPath = Get-WorktreePath -repoRoot $repoRoot -branchName $Branch
         if (Test-Path $targetPath) {
-            Write-Host "Removing dangling worktree path: $targetPath" -ForegroundColor Yellow
+            Write-Host "Attempting to remove dangling worktree path: $targetPath" -ForegroundColor Yellow
             git worktree remove $targetPath $(if ($Force) { "--force" } else { $null })
             if ($LASTEXITCODE -ne 0) {
-                throw "Failed to remove dangling worktree path '$targetPath'."
+                $normTarget = Normalize-Path $targetPath
+                $isRegistered = ($trees | Where-Object { (Normalize-Path $_.worktree) -eq $normTarget }) -ne $null
+                if ($isRegistered) {
+                    throw "Failed to remove worktree '$targetPath'. Commit or discard changes, or pass -Force."
+                }
+                Unregister-Session -repoRoot $repoRoot -targetBranchOrPath $targetPath
+                Write-Warning "Directory '$targetPath' is not registered as a git worktree and was not removed; cleared any stale session association. Remove the directory manually if no longer needed."
+                return
             }
             Unregister-Session -repoRoot $repoRoot -targetBranchOrPath $targetPath
             return
