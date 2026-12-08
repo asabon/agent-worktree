@@ -422,6 +422,9 @@ function Invoke-Cleanup {
         if (Test-Path $targetPath) {
             Write-Host "Removing dangling worktree path: $targetPath" -ForegroundColor Yellow
             git worktree remove $targetPath $(if ($Force) { "--force" } else { $null })
+            if ($LASTEXITCODE -ne 0) {
+                throw "Failed to remove dangling worktree path '$targetPath'."
+            }
             Unregister-Session -repoRoot $repoRoot -targetBranchOrPath $targetPath
             return
         }
@@ -434,6 +437,9 @@ function Invoke-Cleanup {
 
     Write-Host "Removing worktree at: $($target.worktree)..." -ForegroundColor Yellow
     git worktree remove $target.worktree $(if ($Force) { "--force" } else { $null })
+    if ($LASTEXITCODE -ne 0) {
+        throw "Failed to remove worktree '$($target.worktree)'. Commit or discard changes, or pass -Force."
+    }
     Unregister-Session -repoRoot $repoRoot -targetBranchOrPath $target.worktree
 
     try {
