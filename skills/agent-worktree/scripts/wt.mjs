@@ -107,7 +107,7 @@ function getWorktreeBaseDir(repoRoot) {
 }
 
 function sanitizeBranchName(branchName) {
-  return branchName.replace(/[\\/:\*\?"<>\|]/g, "-");
+  return branchName.replace(/[\\/:*?"<>|]/g, "-");
 }
 
 function getWorktreePath(repoRoot, branchName) {

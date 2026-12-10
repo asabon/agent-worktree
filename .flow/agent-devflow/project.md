@@ -1,6 +1,6 @@
 ---
-test: powershell -NoProfile -Command "$e=$null; [void][System.Management.Automation.Language.Parser]::ParseFile('skills/agent-worktree/scripts/wt.ps1',[ref]$null,[ref]$e); if($e){$e; exit 1}"
-lint: powershell -NoProfile -Command "Write-Host 'No linter configured (PSScriptAnalyzer not installed)'"
+test: node --test skills/agent-worktree/scripts/wt.test.mjs
+lint: npm run lint
 typecheck: powershell -NoProfile -Command "Write-Host 'No typecheck configured'"
 code:
   - skills/**

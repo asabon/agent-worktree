@@ -4,9 +4,13 @@
   "description": "Antigravity skill for isolating AI agent sessions via git worktree",
   "license": "MIT",
   "scripts": {
+    "test": "node --test skills/agent-worktree/scripts/wt.test.mjs",
+    "lint": "oxlint --deny-warnings skills/agent-worktree/scripts",
     "deploy": "powershell -ExecutionPolicy Bypass -File ./scripts/deploy.ps1",
     "deploy:wip": "powershell -ExecutionPolicy Bypass -File ./scripts/deploy.ps1 -Wip",
     "deploy:status": "powershell -ExecutionPolicy Bypass -File ./scripts/deploy.ps1 -Status"
+  },
+  "devDependencies": {
+    "oxlint": "^1.97.0"
   }
 }
-
