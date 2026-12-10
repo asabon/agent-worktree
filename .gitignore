@@ -1,3 +1,8 @@
 # Worktree isolate directories
 /.worktrees/
 
+# agent-devflow runtime state
+.flow/*/state.json
+.flow/*/log.jsonl
+.flow/*/runs/
+
