@@ -12,13 +12,46 @@ const __dirname = path.dirname(fileURLToPath(import.meta.url));
 const WT_MJS = path.join(__dirname, "wt.mjs");
 const WT_PS1 = path.join(__dirname, "wt.ps1");
 
+const GIT_OVERRIDE_VARS = new Set([
+  "GIT_DIR",
+  "GIT_WORK_TREE",
+  "GIT_INDEX_FILE",
+  "GIT_OBJECT_DIRECTORY",
+  "GIT_ALTERNATE_OBJECT_DIRECTORIES",
+  "GIT_COMMON_DIR",
+  "GIT_PREFIX",
+  "GIT_CONFIG",
+  "GIT_CONFIG_PARAMETERS",
+  "GIT_CONFIG_COUNT",
+  "GIT_CEILING_DIRECTORIES",
+  "GIT_DISCOVERY_ACROSS_FILESYSTEM",
+]);
+
+function getCleanEnv() {
+  const env = {};
+  for (const [key, value] of Object.entries(process.env)) {
+    if (!GIT_OVERRIDE_VARS.has(key.toUpperCase())) {
+      env[key] = value;
+    }
+  }
+  return env;
+}
+
+const CLEAN_ENV = getCleanEnv();
+
 function git(cwd, args) {
-  return execFileSync("git", args, { cwd, encoding: "utf8", stdio: ["ignore", "pipe", "pipe"] });
+  return execFileSync("git", args, {
+    cwd,
+    env: CLEAN_ENV,
+    encoding: "utf8",
+    stdio: ["ignore", "pipe", "pipe"],
+  });
 }
 
 function runWt(cwd, args) {
   return execFileSync(process.execPath, [WT_MJS, ...args], {
     cwd,
+    env: CLEAN_ENV,
     encoding: "utf8",
     stdio: ["ignore", "pipe", "pipe"],
   });
@@ -85,6 +118,10 @@ test("parseArgs supports POSIX and PowerShell-style flags", () => {
   assert.equal(positional.sessionId, "sess-3");
 
   assert.throws(() => parseArgs(["create", "--unknown"]), /Unknown option/);
+  assert.throws(() => parseArgs(["create", "--branch"]), /requires a value/);
+  assert.throws(() => parseArgs(["create", "--branch", "feat/a", "--session-id"]), /requires a value/);
+  assert.throws(() => parseArgs(["create", "--branch", "--session-id", "s1"]), /requires a value/);
+  assert.throws(() => parseArgs(["create", "--base="]), /requires a value/);
 });
 
 test("lifecycle: create, current, list, resume, and cleanup (--branch)", (t) => {
@@ -176,7 +213,7 @@ test(
         "-SessionId",
         "ps-session-1",
       ],
-      { cwd: repo, encoding: "utf8", stdio: ["ignore", "pipe", "pipe"] }
+      { cwd: repo, env: CLEAN_ENV, encoding: "utf8", stdio: ["ignore", "pipe", "pipe"] }
     );
     assert.match(createOut, /Worktree ready at:/);
 
@@ -192,8 +229,29 @@ test(
         "-Branch",
         "feat/ps-compat",
       ],
-      { cwd: repo, encoding: "utf8", stdio: ["ignore", "pipe", "pipe"] }
+      { cwd: repo, env: CLEAN_ENV, encoding: "utf8", stdio: ["ignore", "pipe", "pipe"] }
     );
     assert.match(cleanupOut, /Cleanup completed for 'feat\/ps-compat'/);
   }
 );
+
+test("edge cases: __proto__ session ID, .env directory, and cleanup branch ownership", (t) => {
+  const repo = createTempRepo();
+  t.after(() => fs.rmSync(repo, { recursive: true, force: true }));
+
+  // Empty .env directory should be skipped without failing session registration.
+  fs.mkdirSync(path.join(repo, ".env"), { recursive: true });
+
+  const createProto = runWt(repo, ["create", "--branch", "feat/proto", "--session-id", "__proto__"]);
+  assert.match(createProto, /Linked session '__proto__'/);
+  const currentProto = runWt(repo, ["current", "--session-id", "__proto__"]);
+  assert.match(currentProto, /Active worktree found for session '__proto__'/);
+
+  // cleanup --branch feat/x must NOT remove a worktree registered to feat-x at the same sanitized path.
+  runWt(repo, ["create", "--branch", "feat-x", "--session-id", "sess-owner"]);
+  assert.throws(
+    () => runWt(repo, ["cleanup", "--branch", "feat/x"]),
+    /registered to branch 'feat-x', not 'feat\/x'/
+  );
+  assert.equal(fs.existsSync(path.join(repo, ".worktrees", "feat-x")), true);
+});

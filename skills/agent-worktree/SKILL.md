@@ -39,6 +39,7 @@ for candidate in \
   "$repo_root/.agents/skills/agent-worktree/scripts/wt.mjs" \
   "$repo_root/.claude/skills/agent-worktree/scripts/wt.mjs" \
   "$repo_root/.codex/skills/agent-worktree/scripts/wt.mjs" \
+  "${main_root:+$main_root/skills/agent-worktree/scripts/wt.mjs}" \
   "${main_root:+$main_root/.agents/skills/agent-worktree/scripts/wt.mjs}" \
   "$HOME/.agents/skills/agent-worktree/scripts/wt.mjs" \
   "$HOME/.claude/skills/agent-worktree/scripts/wt.mjs" \
@@ -51,6 +52,10 @@ do
     break
   fi
 done
+if [ -z "$WT" ]; then
+  echo "Error: agent-worktree CLI (wt.mjs) not found." >&2
+  exit 1
+fi
 ```
 
 **PowerShell (Windows):**
@@ -62,6 +67,7 @@ $WT = @(
     "$repoRoot\.agents\skills\agent-worktree\scripts\wt.mjs"
     "$repoRoot\.claude\skills\agent-worktree\scripts\wt.mjs"
     "$repoRoot\.codex\skills\agent-worktree\scripts\wt.mjs"
+    $(if ($mainRoot) { "$mainRoot\skills\agent-worktree\scripts\wt.mjs" })
     $(if ($mainRoot) { "$mainRoot\.agents\skills\agent-worktree\scripts\wt.mjs" })
     "$HOME\.agents\skills\agent-worktree\scripts\wt.mjs"
     "$HOME\.claude\skills\agent-worktree\scripts\wt.mjs"
@@ -69,6 +75,9 @@ $WT = @(
     "$HOME\.gemini\antigravity\skills\agent-worktree\scripts\wt.mjs"
     "$HOME\.gemini\config\skills\agent-worktree\scripts\wt.mjs"
 ) | Where-Object { $_ -and (Test-Path -LiteralPath $_) } | Select-Object -First 1
+if (-not $WT) {
+    throw "agent-worktree CLI (wt.mjs) not found."
+}
 ```
 
 ---

@@ -17,9 +17,11 @@ import { fileURLToPath } from "node:url";
 const VALID_ACTIONS = new Set(["create", "list", "resume", "cleanup", "current"]);
 const ENV_FILES = [".env", ".env.local", ".env.development"];
 
-function normalizePath(p) {
-  if (!p || !String(p).trim()) return "";
-  const resolved = path.resolve(String(p).trim());
+function normalizePath(p, { preserveWhitespace = false } = {}) {
+  if (p === undefined || p === null) return "";
+  const raw = preserveWhitespace ? String(p) : String(p).trim();
+  if (!raw || !raw.trim()) return "";
+  const resolved = path.resolve(raw);
   const root = path.parse(resolved).root;
   if (resolved === root) return resolved;
   return resolved.replace(/[\\/]+$/, "");
@@ -78,20 +80,19 @@ function runGit(args, { cwd = process.cwd(), allowFailure = false, inheritStdio 
 }
 
 function getRepoRoot() {
-  const res = runGit(["worktree", "list", "--porcelain"], { allowFailure: true });
+  const res = runGit(["worktree", "list", "--porcelain", "-z"], { allowFailure: true });
   if (res.ok && res.stdout) {
     const firstBlock = [];
-    for (const rawLine of res.stdout.split(/\r?\n/)) {
-      const line = rawLine.trim();
-      if (!line) break;
-      firstBlock.push(line);
+    for (const token of res.stdout.split("\0")) {
+      if (token === "") break;
+      firstBlock.push(token);
     }
     if (
       firstBlock.length > 0 &&
       firstBlock[0].startsWith("worktree ") &&
       !firstBlock.includes("bare")
     ) {
-      return normalizePath(firstBlock[0].slice("worktree ".length));
+      return normalizePath(firstBlock[0].slice("worktree ".length), { preserveWhitespace: true });
     }
   }
 
@@ -148,16 +149,83 @@ function getSessionStorePath(repoRoot) {
   return path.join(getWorktreeBaseDir(repoRoot), ".sessions.json");
 }
 
+function getSessionLockPath(repoRoot) {
+  return path.join(getWorktreeBaseDir(repoRoot), ".sessions.lock");
+}
+
+function sleepSync(ms) {
+  const sab = new SharedArrayBuffer(4);
+  const view = new Int32Array(sab);
+  Atomics.wait(view, 0, 0, ms);
+}
+
+function withSessionLock(repoRoot, fn, { timeoutMs = 10000, staleMs = 30000 } = {}) {
+  const wtBase = getWorktreeBaseDir(repoRoot);
+  fs.mkdirSync(wtBase, { recursive: true });
+  const lockPath = getSessionLockPath(repoRoot);
+  const deadline = Date.now() + timeoutMs;
+  let fd;
+
+  while (true) {
+    try {
+      fd = fs.openSync(lockPath, "wx");
+      fs.writeFileSync(fd, `${process.pid}\n`, "utf8");
+      break;
+    } catch (err) {
+      if (err && err.code === "EEXIST") {
+        try {
+          const stat = fs.statSync(lockPath);
+          if (Date.now() - stat.mtimeMs > staleMs) {
+            fs.unlinkSync(lockPath);
+            continue;
+          }
+        } catch {
+          // Lock was released concurrently; retry immediately.
+          continue;
+        }
+        if (Date.now() >= deadline) {
+          throw new Error(`Timed out waiting for session store lock: ${lockPath}`);
+        }
+        sleepSync(20);
+        continue;
+      }
+      throw err;
+    }
+  }
+
+  try {
+    return fn();
+  } finally {
+    try {
+      if (fd !== undefined) fs.closeSync(fd);
+    } catch {
+      // ignore
+    }
+    try {
+      fs.unlinkSync(lockPath);
+    } catch {
+      // ignore
+    }
+  }
+}
+
 function getSessionStore(repoRoot) {
   const storePath = getSessionStorePath(repoRoot);
-  if (!fs.existsSync(storePath)) return {};
+  if (!fs.existsSync(storePath)) return Object.create(null);
   try {
     const raw = fs.readFileSync(storePath, "utf8").replace(/^\uFEFF/, "");
-    if (!raw.trim()) return {};
+    if (!raw.trim()) return Object.create(null);
     const parsed = JSON.parse(raw);
-    return parsed && typeof parsed === "object" && !Array.isArray(parsed) ? parsed : {};
+    if (!parsed || typeof parsed !== "object" || Array.isArray(parsed)) {
+      return Object.create(null);
+    }
+    const store = Object.create(null);
+    for (const [key, value] of Object.entries(parsed)) {
+      store[key] = value;
+    }
+    return store;
   } catch {
-    return {};
+    return Object.create(null);
   }
 }
 
@@ -166,22 +234,26 @@ function saveSessionStore(repoRoot, store) {
   fs.mkdirSync(wtBase, { recursive: true });
   safeEnsureGitIgnore(repoRoot);
   const storePath = getSessionStorePath(repoRoot);
-  fs.writeFileSync(storePath, `${JSON.stringify(store, null, 2)}\n`, { encoding: "utf8" });
+  const tmpPath = `${storePath}.${process.pid}.${Date.now()}.tmp`;
+  fs.writeFileSync(tmpPath, `${JSON.stringify(store, null, 2)}\n`, { encoding: "utf8" });
+  fs.renameSync(tmpPath, storePath);
 }
 
 function registerSession(repoRoot, sessionId, branch, worktreePath) {
   if (!sessionId) return;
-  const store = getSessionStore(repoRoot);
-  store[sessionId] = {
-    branch,
-    worktreePath: normalizePath(worktreePath),
-    updatedAt: new Date().toISOString(),
-  };
-  saveSessionStore(repoRoot, store);
+  withSessionLock(repoRoot, () => {
+    const store = getSessionStore(repoRoot);
+    store[sessionId] = {
+      branch,
+      worktreePath: normalizePath(worktreePath),
+      updatedAt: new Date().toISOString(),
+    };
+    saveSessionStore(repoRoot, store);
+  });
   console.log(`Linked session '${sessionId}' to branch '${branch}'.`);
 }
 
-function unregisterSession(repoRoot, targetBranchOrPath) {
+function unregisterSessionUnlocked(repoRoot, targetBranchOrPath) {
   const store = getSessionStore(repoRoot);
   const keys = Object.keys(store);
   if (keys.length === 0) return;
@@ -203,29 +275,36 @@ function unregisterSession(repoRoot, targetBranchOrPath) {
   }
 }
 
+function unregisterSession(repoRoot, targetBranchOrPath) {
+  withSessionLock(repoRoot, () => {
+    unregisterSessionUnlocked(repoRoot, targetBranchOrPath);
+  });
+}
+
 function getAllWorktrees(repoRoot) {
-  const res = runGit(["-C", repoRoot, "worktree", "list", "--porcelain"]);
+  const res = runGit(["-C", repoRoot, "worktree", "list", "--porcelain", "-z"]);
   const trees = [];
   let current = {};
 
-  for (const rawLine of res.stdout.split(/\r?\n/)) {
-    const line = rawLine.trim();
-    if (!line) {
+  for (const token of res.stdout.split("\0")) {
+    if (token === "") {
       if (current.worktree) {
         trees.push(current);
         current = {};
       }
       continue;
     }
-    if (line.startsWith("worktree ")) {
-      current.worktree = line.slice("worktree ".length);
-    } else if (line.startsWith("HEAD ")) {
-      current.HEAD = line.slice("HEAD ".length);
-    } else if (line.startsWith("branch refs/heads/")) {
-      current.branch = line.slice("branch refs/heads/".length);
-    } else if (line === "bare") {
+    if (token.startsWith("worktree ")) {
+      current.worktree = normalizePath(token.slice("worktree ".length), {
+        preserveWhitespace: true,
+      });
+    } else if (token.startsWith("HEAD ")) {
+      current.HEAD = token.slice("HEAD ".length);
+    } else if (token.startsWith("branch refs/heads/")) {
+      current.branch = token.slice("branch refs/heads/".length);
+    } else if (token === "bare") {
       current.bare = true;
-    } else if (line === "detached") {
+    } else if (token === "detached") {
       current.detached = true;
     }
   }
@@ -302,7 +381,7 @@ function invokeCreate(opts) {
 
   for (const envFile of ENV_FILES) {
     const srcPath = path.join(repoRoot, envFile);
-    if (fs.existsSync(srcPath)) {
+    if (fs.existsSync(srcPath) && fs.statSync(srcPath).isFile()) {
       fs.copyFileSync(srcPath, path.join(targetPath, envFile));
       console.log(`Copied ${envFile} to worktree.`);
     }
@@ -411,10 +490,6 @@ function invokeCleanup(opts) {
   if (opts.merged) {
     console.log("Scanning for merged worktrees...");
     let cleanedCount = 0;
-    const store = getSessionStore(repoRoot);
-    const activeSessionPaths = Object.values(store)
-      .map((s) => s?.worktreePath)
-      .filter(Boolean);
 
     const mergedRes = runGit(
       ["-C", repoRoot, "branch", "--no-column", "--merged", opts.base, "--format=%(refname:lstrip=2)"],
@@ -435,26 +510,34 @@ function invokeCleanup(opts) {
       if (pathsEqual(tree.worktree, repoRoot) || !tree.branch) continue;
       if (!mergedBranches.has(tree.branch)) continue;
 
-      const isSessionActive = activeSessionPaths.some((p) => pathsEqual(p, tree.worktree));
-      if (!opts.force && isSessionActive) {
-        console.log(
-          `Skipped active session worktree: ${tree.worktree} (branch: ${tree.branch}). Use --branch '${tree.branch}' or --force to remove.`
+      const removed = withSessionLock(repoRoot, () => {
+        const store = getSessionStore(repoRoot);
+        const isSessionActive = Object.values(store).some(
+          (s) => s?.worktreePath && pathsEqual(s.worktreePath, tree.worktree)
         );
-        continue;
-      }
+        if (!opts.force && isSessionActive) {
+          console.log(
+            `Skipped active session worktree: ${tree.worktree} (branch: ${tree.branch}). Use --branch '${tree.branch}' or --force to remove.`
+          );
+          return false;
+        }
 
-      console.log(`Removing merged worktree: ${tree.worktree} (branch: ${tree.branch})...`);
-      const removeArgs = ["-C", repoRoot, "worktree", "remove", tree.worktree];
-      if (opts.force) removeArgs.push("--force");
-      const remRes = runGit(removeArgs, { allowFailure: true });
-      if (!remRes.ok) {
-        console.log(
-          `Skipped ${tree.worktree}: git could not remove it (uncommitted changes or other error).`
-        );
-        continue;
-      }
+        console.log(`Removing merged worktree: ${tree.worktree} (branch: ${tree.branch})...`);
+        const removeArgs = ["-C", repoRoot, "worktree", "remove", tree.worktree];
+        if (opts.force) removeArgs.push("--force");
+        const remRes = runGit(removeArgs, { allowFailure: true });
+        if (!remRes.ok) {
+          console.log(
+            `Skipped ${tree.worktree}: git could not remove it (uncommitted changes or other error).`
+          );
+          return false;
+        }
 
-      unregisterSession(repoRoot, tree.worktree);
+        unregisterSessionUnlocked(repoRoot, tree.worktree);
+        return true;
+      });
+
+      if (!removed) continue;
       const delRes = runGit(["-C", repoRoot, "branch", "-d", tree.branch], { allowFailure: true });
       if (!delRes.ok) {
         console.warn(
@@ -476,17 +559,17 @@ function invokeCleanup(opts) {
   if (!target) {
     const targetPath = getWorktreePath(repoRoot, opts.branch);
     if (fs.existsSync(targetPath)) {
+      const owner = trees.find((t) => pathsEqual(t.worktree, targetPath));
+      if (owner) {
+        throw new Error(
+          `Target path '${targetPath}' is registered to branch '${owner.branch || "(detached)"}', not '${opts.branch}'. Refusing to remove it.`
+        );
+      }
       console.log(`Attempting to remove dangling worktree path: ${targetPath}`);
       const removeArgs = ["-C", repoRoot, "worktree", "remove", targetPath];
       if (opts.force) removeArgs.push("--force");
       const remRes = runGit(removeArgs, { allowFailure: true });
       if (!remRes.ok) {
-        const isRegistered = trees.some((t) => pathsEqual(t.worktree, targetPath));
-        if (isRegistered) {
-          throw new Error(
-            `Failed to remove worktree '${targetPath}'. Commit or discard changes, or pass --force.`
-          );
-        }
         unregisterSession(repoRoot, targetPath);
         console.warn(
           `Warning: Directory '${targetPath}' is not registered as a git worktree and was not removed; cleared any stale session association. Remove the directory manually if no longer needed.`
@@ -576,16 +659,28 @@ export function parseArgs(argv) {
     const normKey = key.startsWith("--") ? key.slice(2).toLowerCase() : key.startsWith("-") ? key.slice(1).toLowerCase() : "";
 
     if (normKey) {
+      const readRequiredValue = () => {
+        if (inlineVal !== undefined) {
+          if (!inlineVal) throw new Error(`Option ${key} requires a value.`);
+          return inlineVal;
+        }
+        const next = argv[i + 1];
+        if (next === undefined || next === "" || next.startsWith("-")) {
+          throw new Error(`Option ${key} requires a value.`);
+        }
+        i++;
+        return next;
+      };
       if (normKey === "branch") {
-        opts.branch = inlineVal !== undefined ? inlineVal : argv[++i] ?? "";
+        opts.branch = readRequiredValue();
         continue;
       }
       if (normKey === "session-id" || normKey === "sessionid") {
-        opts.sessionId = inlineVal !== undefined ? inlineVal : argv[++i] ?? "";
+        opts.sessionId = readRequiredValue();
         continue;
       }
       if (normKey === "base") {
-        opts.base = inlineVal !== undefined ? inlineVal : argv[++i] ?? "main";
+        opts.base = readRequiredValue();
         continue;
       }
       if (normKey === "merged") {
