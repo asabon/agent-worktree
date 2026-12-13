@@ -9,6 +9,7 @@
  */
 
 import { execFileSync } from "node:child_process";
+import { randomUUID } from "node:crypto";
 import fs from "node:fs";
 import path from "node:path";
 import process from "node:process";
@@ -159,30 +160,65 @@ function sleepSync(ms) {
   Atomics.wait(view, 0, 0, ms);
 }
 
-function withSessionLock(repoRoot, fn, { timeoutMs = 10000, staleMs = 30000 } = {}) {
+function isPidAlive(pid) {
+  if (!Number.isInteger(pid) || pid <= 0) return false;
+  try {
+    process.kill(pid, 0);
+    return true;
+  } catch (err) {
+    return Boolean(err && err.code === "EPERM");
+  }
+}
+
+function readLockInfo(lockPath) {
+  try {
+    const raw = fs.readFileSync(lockPath, "utf8");
+    const parsed = JSON.parse(raw);
+    if (parsed && typeof parsed === "object") {
+      return { pid: parsed.pid, token: parsed.token };
+    }
+  } catch {
+    // ignore malformed or concurrently removed lock
+  }
+  return null;
+}
+
+export function withSessionLock(repoRoot, fn, { timeoutMs = 10000, staleMs = 30000 } = {}) {
   const wtBase = getWorktreeBaseDir(repoRoot);
   fs.mkdirSync(wtBase, { recursive: true });
   const lockPath = getSessionLockPath(repoRoot);
+  const ownerToken = randomUUID();
   const deadline = Date.now() + timeoutMs;
   let fd;
 
   while (true) {
     try {
       fd = fs.openSync(lockPath, "wx");
-      fs.writeFileSync(fd, `${process.pid}\n`, "utf8");
+      fs.writeFileSync(fd, JSON.stringify({ pid: process.pid, token: ownerToken }), "utf8");
       break;
     } catch (err) {
       if (err && err.code === "EEXIST") {
+        let shouldRetry = false;
         try {
           const stat = fs.statSync(lockPath);
-          if (Date.now() - stat.mtimeMs > staleMs) {
+          const lockInfo = readLockInfo(lockPath);
+          if (lockInfo && Number.isInteger(lockInfo.pid)) {
+            if (!isPidAlive(lockInfo.pid)) {
+              const latest = readLockInfo(lockPath);
+              if (latest && latest.token === lockInfo.token) {
+                fs.unlinkSync(lockPath);
+                shouldRetry = true;
+              }
+            }
+          } else if (Date.now() - stat.mtimeMs > staleMs) {
             fs.unlinkSync(lockPath);
-            continue;
+            shouldRetry = true;
           }
         } catch {
           // Lock was released concurrently; retry immediately.
           continue;
         }
+        if (shouldRetry) continue;
         if (Date.now() >= deadline) {
           throw new Error(`Timed out waiting for session store lock: ${lockPath}`);
         }
@@ -202,7 +238,10 @@ function withSessionLock(repoRoot, fn, { timeoutMs = 10000, staleMs = 30000 } = 
       // ignore
     }
     try {
-      fs.unlinkSync(lockPath);
+      const current = readLockInfo(lockPath);
+      if (current && current.token === ownerToken) {
+        fs.unlinkSync(lockPath);
+      }
     } catch {
       // ignore
     }
@@ -239,9 +278,22 @@ function saveSessionStore(repoRoot, store) {
   fs.renameSync(tmpPath, storePath);
 }
 
-function registerSession(repoRoot, sessionId, branch, worktreePath) {
+function registerSession(repoRoot, sessionId, branch, worktreePath, { verifyWorktree = false } = {}) {
   if (!sessionId) return;
   withSessionLock(repoRoot, () => {
+    if (verifyWorktree) {
+      const stillExists = fs.existsSync(worktreePath);
+      const stillOwned =
+        stillExists &&
+        getAllWorktrees(repoRoot).some(
+          (t) => t.branch === branch && pathsEqual(t.worktree, worktreePath)
+        );
+      if (!stillOwned) {
+        throw new Error(
+          `Worktree '${worktreePath}' for branch '${branch}' is no longer active. Re-run resume to recreate it.`
+        );
+      }
+    }
     const store = getSessionStore(repoRoot);
     store[sessionId] = {
       branch,
@@ -455,7 +507,7 @@ function invokeResume(opts) {
       safeEnsureGitIgnore(repoRoot);
     }
     if (opts.sessionId) {
-      registerSession(repoRoot, opts.sessionId, branch, found.worktree);
+      registerSession(repoRoot, opts.sessionId, branch, found.worktree, { verifyWorktree: true });
     }
     console.log(`Existing worktree found for branch '${branch}':`);
     console.log(found.worktree);

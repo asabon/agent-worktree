@@ -6,7 +6,7 @@ import path from "node:path";
 import test from "node:test";
 import { fileURLToPath } from "node:url";
 
-import { parseArgs } from "./wt.mjs";
+import { parseArgs, withSessionLock } from "./wt.mjs";
 
 const __dirname = path.dirname(fileURLToPath(import.meta.url));
 const WT_MJS = path.join(__dirname, "wt.mjs");
@@ -254,4 +254,29 @@ test("edge cases: __proto__ session ID, .env directory, and cleanup branch owner
     /registered to branch 'feat-x', not 'feat\/x'/
   );
   assert.equal(fs.existsSync(path.join(repo, ".worktrees", "feat-x")), true);
+});
+
+test("withSessionLock does not reclaim a live PID lock and reclaims a dead PID lock", (t) => {
+  const repo = createTempRepo();
+  t.after(() => fs.rmSync(repo, { recursive: true, force: true }));
+
+  const wtBase = path.join(repo, ".worktrees");
+  const lockPath = path.join(wtBase, ".sessions.lock");
+  fs.mkdirSync(wtBase, { recursive: true });
+
+  // Live PID lock older than staleMs must NOT be stolen.
+  fs.writeFileSync(lockPath, JSON.stringify({ pid: process.pid, token: "live-token" }), "utf8");
+  const past = new Date(Date.now() - 60000);
+  fs.utimesSync(lockPath, past, past);
+  assert.throws(
+    () => withSessionLock(repo, () => {}, { timeoutMs: 80, staleMs: 10 }),
+    /Timed out waiting for session store lock/
+  );
+  assert.equal(fs.existsSync(lockPath), true);
+
+  // Dead PID lock should be reclaimed cleanly and removed on release.
+  fs.writeFileSync(lockPath, JSON.stringify({ pid: 99999999, token: "dead-token" }), "utf8");
+  const result = withSessionLock(repo, () => "acquired", { timeoutMs: 1000, staleMs: 30000 });
+  assert.equal(result, "acquired");
+  assert.equal(fs.existsSync(lockPath), false);
 });
