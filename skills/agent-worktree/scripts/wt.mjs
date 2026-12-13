@@ -183,6 +183,59 @@ function readLockInfo(lockPath) {
   return null;
 }
 
+function isStaleLock(lockPath, staleMs) {
+  const stat = fs.statSync(lockPath);
+  const lockInfo = readLockInfo(lockPath);
+  if (lockInfo && Number.isInteger(lockInfo.pid)) {
+    return !isPidAlive(lockInfo.pid) ? { stale: true, token: lockInfo.token } : { stale: false };
+  }
+  if (Date.now() - stat.mtimeMs > staleMs) {
+    return { stale: true, token: null };
+  }
+  return { stale: false };
+}
+
+function tryReclaimStaleLock(lockPath, staleMs) {
+  const reclaimPath = `${lockPath}.reclaim`;
+  const reclaimToken = randomUUID();
+  let reclaimFd;
+  try {
+    reclaimFd = fs.openSync(reclaimPath, "wx");
+    fs.writeFileSync(reclaimFd, JSON.stringify({ pid: process.pid, token: reclaimToken }), "utf8");
+  } catch (err) {
+    if (err && err.code === "EEXIST") {
+      return false;
+    }
+    throw err;
+  }
+
+  try {
+    const check = isStaleLock(lockPath, staleMs);
+    if (!check.stale) return false;
+    fs.unlinkSync(lockPath);
+    return true;
+  } catch (err) {
+    if (err && err.code === "ENOENT") {
+      return true;
+    }
+    throw err;
+  } finally {
+    try {
+      if (reclaimFd !== undefined) fs.closeSync(reclaimFd);
+    } catch {
+      // ignore
+    }
+    try {
+      const current = readLockInfo(reclaimPath);
+      if (current && current.token === reclaimToken) {
+        fs.unlinkSync(reclaimPath);
+      }
+    } catch {
+      // ignore
+    }
+  }
+}
+
 export function withSessionLock(repoRoot, fn, { timeoutMs = 10000, staleMs = 30000 } = {}) {
   const wtBase = getWorktreeBaseDir(repoRoot);
   fs.mkdirSync(wtBase, { recursive: true });
@@ -200,28 +253,21 @@ export function withSessionLock(repoRoot, fn, { timeoutMs = 10000, staleMs = 300
       if (err && err.code === "EEXIST") {
         let shouldRetry = false;
         try {
-          const stat = fs.statSync(lockPath);
-          const lockInfo = readLockInfo(lockPath);
-          if (lockInfo && Number.isInteger(lockInfo.pid)) {
-            if (!isPidAlive(lockInfo.pid)) {
-              const latest = readLockInfo(lockPath);
-              if (latest && latest.token === lockInfo.token) {
-                fs.unlinkSync(lockPath);
-                shouldRetry = true;
-              }
-            }
-          } else if (Date.now() - stat.mtimeMs > staleMs) {
-            fs.unlinkSync(lockPath);
-            shouldRetry = true;
+          const check = isStaleLock(lockPath, staleMs);
+          if (check.stale) {
+            shouldRetry = tryReclaimStaleLock(lockPath, staleMs);
           }
-        } catch {
-          // Lock was released concurrently; retry immediately.
-          continue;
+        } catch (innerErr) {
+          if (innerErr && innerErr.code === "ENOENT") {
+            shouldRetry = true;
+          } else {
+            throw innerErr;
+          }
         }
-        if (shouldRetry) continue;
         if (Date.now() >= deadline) {
           throw new Error(`Timed out waiting for session store lock: ${lockPath}`);
         }
+        if (shouldRetry) continue;
         sleepSync(20);
         continue;
       }
