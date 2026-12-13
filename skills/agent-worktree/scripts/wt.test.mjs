@@ -279,4 +279,13 @@ test("withSessionLock does not reclaim a live PID lock and reclaims a dead PID l
   const result = withSessionLock(repo, () => "acquired", { timeoutMs: 1000, staleMs: 30000 });
   assert.equal(result, "acquired");
   assert.equal(fs.existsSync(lockPath), false);
+
+  // Abandoned dead-PID reclaim guard should also be recovered cleanly.
+  const reclaimPath = `${lockPath}.reclaim`;
+  fs.writeFileSync(lockPath, JSON.stringify({ pid: 99999999, token: "dead-token-2" }), "utf8");
+  fs.writeFileSync(reclaimPath, JSON.stringify({ pid: 99999998, token: "dead-reclaim" }), "utf8");
+  const recovered = withSessionLock(repo, () => "recovered", { timeoutMs: 1000, staleMs: 30000 });
+  assert.equal(recovered, "recovered");
+  assert.equal(fs.existsSync(lockPath), false);
+  assert.equal(fs.existsSync(reclaimPath), false);
 });

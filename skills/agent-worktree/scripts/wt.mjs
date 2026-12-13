@@ -195,21 +195,51 @@ function isStaleLock(lockPath, staleMs) {
   return { stale: false };
 }
 
+function releaseOwnedLock(lockPath, fd, ownerToken, wroteMetadata) {
+  try {
+    if (fd !== undefined) fs.closeSync(fd);
+  } catch {
+    // ignore
+  }
+  try {
+    const current = readLockInfo(lockPath);
+    if ((current && current.token === ownerToken) || (!wroteMetadata && current === null)) {
+      fs.unlinkSync(lockPath);
+    }
+  } catch {
+    // ignore
+  }
+}
+
 function tryReclaimStaleLock(lockPath, staleMs) {
   const reclaimPath = `${lockPath}.reclaim`;
   const reclaimToken = randomUUID();
   let reclaimFd;
   try {
     reclaimFd = fs.openSync(reclaimPath, "wx");
-    fs.writeFileSync(reclaimFd, JSON.stringify({ pid: process.pid, token: reclaimToken }), "utf8");
   } catch (err) {
     if (err && err.code === "EEXIST") {
+      try {
+        const reclaimCheck = isStaleLock(reclaimPath, staleMs);
+        if (reclaimCheck.stale) {
+          fs.unlinkSync(reclaimPath);
+          return true;
+        }
+      } catch (innerErr) {
+        if (innerErr && innerErr.code === "ENOENT") {
+          return true;
+        }
+        throw innerErr;
+      }
       return false;
     }
     throw err;
   }
 
+  let wroteMetadata = false;
   try {
+    fs.writeFileSync(reclaimFd, JSON.stringify({ pid: process.pid, token: reclaimToken }), "utf8");
+    wroteMetadata = true;
     const check = isStaleLock(lockPath, staleMs);
     if (!check.stale) return false;
     fs.unlinkSync(lockPath);
@@ -220,19 +250,7 @@ function tryReclaimStaleLock(lockPath, staleMs) {
     }
     throw err;
   } finally {
-    try {
-      if (reclaimFd !== undefined) fs.closeSync(reclaimFd);
-    } catch {
-      // ignore
-    }
-    try {
-      const current = readLockInfo(reclaimPath);
-      if (current && current.token === reclaimToken) {
-        fs.unlinkSync(reclaimPath);
-      }
-    } catch {
-      // ignore
-    }
+    releaseOwnedLock(reclaimPath, reclaimFd, reclaimToken, wroteMetadata);
   }
 }
 
@@ -247,7 +265,6 @@ export function withSessionLock(repoRoot, fn, { timeoutMs = 10000, staleMs = 300
   while (true) {
     try {
       fd = fs.openSync(lockPath, "wx");
-      fs.writeFileSync(fd, JSON.stringify({ pid: process.pid, token: ownerToken }), "utf8");
       break;
     } catch (err) {
       if (err && err.code === "EEXIST") {
@@ -275,22 +292,13 @@ export function withSessionLock(repoRoot, fn, { timeoutMs = 10000, staleMs = 300
     }
   }
 
+  let wroteMetadata = false;
   try {
+    fs.writeFileSync(fd, JSON.stringify({ pid: process.pid, token: ownerToken }), "utf8");
+    wroteMetadata = true;
     return fn();
   } finally {
-    try {
-      if (fd !== undefined) fs.closeSync(fd);
-    } catch {
-      // ignore
-    }
-    try {
-      const current = readLockInfo(lockPath);
-      if (current && current.token === ownerToken) {
-        fs.unlinkSync(lockPath);
-      }
-    } catch {
-      // ignore
-    }
+    releaseOwnedLock(lockPath, fd, ownerToken, wroteMetadata);
   }
 }
 
