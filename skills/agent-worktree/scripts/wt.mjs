@@ -195,15 +195,24 @@ function isStaleLock(lockPath, staleMs) {
   return { stale: false };
 }
 
-function releaseOwnedLock(lockPath, fd, ownerToken, wroteMetadata) {
+function atomicCreateLockFile(destPath, payload) {
+  const tmpPath = `${destPath}.${process.pid}.${payload.token}.tmp`;
+  fs.writeFileSync(tmpPath, JSON.stringify(payload), "utf8");
   try {
-    if (fd !== undefined) fs.closeSync(fd);
-  } catch {
-    // ignore
+    fs.linkSync(tmpPath, destPath);
+  } finally {
+    try {
+      fs.unlinkSync(tmpPath);
+    } catch {
+      // ignore
+    }
   }
+}
+
+function releaseOwnedLock(lockPath, ownerToken) {
   try {
     const current = readLockInfo(lockPath);
-    if ((current && current.token === ownerToken) || (!wroteMetadata && current === null)) {
+    if (current && current.token === ownerToken) {
       fs.unlinkSync(lockPath);
     }
   } catch {
@@ -211,37 +220,36 @@ function releaseOwnedLock(lockPath, fd, ownerToken, wroteMetadata) {
   }
 }
 
-function tryReclaimStaleLock(lockPath, staleMs) {
-  const reclaimPath = `${lockPath}.reclaim`;
+function tryReclaimStaleLock(lockPath, staleMs, depth = 0) {
+  const check = isStaleLock(lockPath, staleMs);
+  if (!check.stale) return false;
+
+  const guardSuffix = check.token ? String(check.token).replace(/[^a-zA-Z0-9._-]/g, "_") : "corrupt";
+  const reclaimPath = `${lockPath}.reclaim.${guardSuffix}`;
   const reclaimToken = randomUUID();
-  let reclaimFd;
+
   try {
-    reclaimFd = fs.openSync(reclaimPath, "wx");
+    atomicCreateLockFile(reclaimPath, { pid: process.pid, token: reclaimToken });
   } catch (err) {
     if (err && err.code === "EEXIST") {
-      try {
-        const reclaimCheck = isStaleLock(reclaimPath, staleMs);
-        if (reclaimCheck.stale) {
-          fs.unlinkSync(reclaimPath);
-          return true;
+      if (depth < 1) {
+        try {
+          return tryReclaimStaleLock(reclaimPath, staleMs, depth + 1);
+        } catch (innerErr) {
+          if (innerErr && innerErr.code === "ENOENT") {
+            return true;
+          }
+          throw innerErr;
         }
-      } catch (innerErr) {
-        if (innerErr && innerErr.code === "ENOENT") {
-          return true;
-        }
-        throw innerErr;
       }
       return false;
     }
     throw err;
   }
 
-  let wroteMetadata = false;
   try {
-    fs.writeFileSync(reclaimFd, JSON.stringify({ pid: process.pid, token: reclaimToken }), "utf8");
-    wroteMetadata = true;
-    const check = isStaleLock(lockPath, staleMs);
-    if (!check.stale) return false;
+    const verify = isStaleLock(lockPath, staleMs);
+    if (!verify.stale || verify.token !== check.token) return false;
     fs.unlinkSync(lockPath);
     return true;
   } catch (err) {
@@ -250,7 +258,7 @@ function tryReclaimStaleLock(lockPath, staleMs) {
     }
     throw err;
   } finally {
-    releaseOwnedLock(reclaimPath, reclaimFd, reclaimToken, wroteMetadata);
+    releaseOwnedLock(reclaimPath, reclaimToken);
   }
 }
 
@@ -260,11 +268,10 @@ export function withSessionLock(repoRoot, fn, { timeoutMs = 10000, staleMs = 300
   const lockPath = getSessionLockPath(repoRoot);
   const ownerToken = randomUUID();
   const deadline = Date.now() + timeoutMs;
-  let fd;
 
   while (true) {
     try {
-      fd = fs.openSync(lockPath, "wx");
+      atomicCreateLockFile(lockPath, { pid: process.pid, token: ownerToken });
       break;
     } catch (err) {
       if (err && err.code === "EEXIST") {
@@ -292,13 +299,10 @@ export function withSessionLock(repoRoot, fn, { timeoutMs = 10000, staleMs = 300
     }
   }
 
-  let wroteMetadata = false;
   try {
-    fs.writeFileSync(fd, JSON.stringify({ pid: process.pid, token: ownerToken }), "utf8");
-    wroteMetadata = true;
     return fn();
   } finally {
-    releaseOwnedLock(lockPath, fd, ownerToken, wroteMetadata);
+    releaseOwnedLock(lockPath, ownerToken);
   }
 }
 
