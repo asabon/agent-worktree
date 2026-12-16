@@ -1,6 +1,6 @@
 ---
-test: powershell -NoProfile -Command "$e=$null; [void][System.Management.Automation.Language.Parser]::ParseFile('skills/agent-worktree/scripts/wt.ps1',[ref]$null,[ref]$e); if($e){$e; exit 1}"
-lint: powershell -NoProfile -Command "Write-Host 'No linter configured (PSScriptAnalyzer not installed)'"
+test: node --test skills/agent-worktree/scripts/wt.test.mjs
+lint: npm run lint
 typecheck: powershell -NoProfile -Command "Write-Host 'No typecheck configured'"
 code:
   - skills/**
@@ -17,6 +17,7 @@ coderabbit_review: true
 
 # Project Notes
 
-- PowerShell ベースの `agent-worktree` スキルリポジトリ（`scripts/deploy.ps1`, `skills/agent-worktree/scripts/wt.ps1`）。
-- `AGENTS.md` に従い `main` への直接編集・プッシュは禁止。実装変更は `wt.ps1` の worktree と PR 経由で行う。
+- PowerShell ベースの `agent-worktree` スキルリポジトリ（`scripts/deploy.ps1`, `skills/agent-worktree/scripts/wt.ps1`, `skills/agent-worktree/scripts/wt.mjs`）。
+- ローカルで `npm run lint`（`oxlint`）を実行する前に `npm ci` で `devDependencies` をインストールすること（`node --test` は依存インストール不要）。
+- `AGENTS.md` に従い `main` への直接編集・プッシュは禁止。実装変更は `wt.ps1` / `wt.mjs` の worktree と PR 経由で行う。
 - `.github/workflows/ai-review-status.yml` により CodeRabbit の `ai: *` PR ラベル自動化が有効。

@@ -1,0 +1,68 @@
+name: CI
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+    branches: [main]
+
+permissions:
+  contents: read
+
+concurrency:
+  group: ci-${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  lint:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Setup Node.js
+        uses: actions/setup-node@v4
+        with:
+          node-version: 20
+          cache: npm
+
+      - name: Install devDependencies
+        run: npm ci
+
+      - name: Run oxlint
+        run: npm run lint
+
+  test:
+    strategy:
+      fail-fast: false
+      # Node.js 18: verify minimum supported version ("Requires Node.js 18+" in SKILL.md).
+      # Node.js 20/22/24: verify active/maintenance LTS and current releases.
+      # Extra versions (18, 24) run only on ubuntu-latest to minimize Windows runner cost.
+      matrix:
+        os: [ubuntu-latest, windows-latest]
+        node-version: [20, 22]
+        include:
+          - os: ubuntu-latest
+            node-version: 18
+          - os: ubuntu-latest
+            node-version: 24
+    runs-on: ${{ matrix.os }}
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Setup Node.js
+        uses: actions/setup-node@v4
+        with:
+          node-version: ${{ matrix.node-version }}
+
+      - name: Run wt.mjs tests
+        run: node --test skills/agent-worktree/scripts/wt.test.mjs
+
+      - name: Check wt.ps1 syntax (Windows)
+        if: matrix.os == 'windows-latest'
+        shell: powershell
+        run: |
+          $e = $null
+          [void][System.Management.Automation.Language.Parser]::ParseFile('skills/agent-worktree/scripts/wt.ps1', [ref]$null, [ref]$e)
+          if ($e) { $e; exit 1 }
