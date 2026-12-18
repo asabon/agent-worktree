@@ -1,6 +1,6 @@
 {
   "name": "agent-worktree",
-  "version": "0.1.0",
+  "version": "0.2.0",
   "description": "Cross-platform AI agent skill for isolating sessions via git worktree",
   "license": "MIT",
   "scripts": {

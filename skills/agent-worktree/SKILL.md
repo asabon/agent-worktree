@@ -2,7 +2,7 @@
 name: agent-worktree
 description: Isolate AI agent sessions using git worktree, supporting automatic session tracking, resumption, and post-merge cleanup across Windows, macOS, and Linux.
 metadata:
-  version: "0.1.0"
+  version: "0.2.0"
 ---
 
 # agent-worktree Skill
