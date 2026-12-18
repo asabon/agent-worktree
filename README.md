@@ -2,127 +2,172 @@
 
 [![GitHub Release](https://img.shields.io/github/v/release/asabon/agent-worktree)](https://github.com/asabon/agent-worktree/releases)
 [![License: MIT](https://img.shields.io/github/license/asabon/agent-worktree)](LICENSE)
-![Platform](https://img.shields.io/badge/Platform-Windows%20%7C%20PowerShell-0078D4?logo=powershell&logoColor=white)
-![Antigravity](https://img.shields.io/badge/Agent-Google%20Antigravity-4285F4?logo=google&logoColor=white)
+![Platform](https://img.shields.io/badge/Platform-Windows%20%7C%20macOS%20%7C%20Linux-0078D4)
+![Node.js](https://img.shields.io/badge/Node.js-18%2B-339933?logo=node.js&logoColor=white)
 [![skills.sh](https://img.shields.io/badge/skills.sh-agent--worktree-181717)](https://skills.sh)
 
 **English** | [日本語](README.ja.md)
 
-An AI agent skill that isolates each session's workspace using `git worktree`, supporting automatic session tracking, resumption, and post-merge cleanup.
+An AI agent skill that isolates each task or session in its own `git worktree` under `.worktrees/`, supporting automatic session/branch tracking, resumption, and post-merge cleanup across **Windows, macOS, and Linux**.
 
-> [!NOTE]
-> **Supported Environment**: This version is optimized for **Windows + Google Antigravity**. (Support for macOS/Linux and other agents such as Claude Code is planned for future releases.)
+> [!TIP]
+> **How it works in practice**: You don't run `wt.mjs` commands manually during normal work. Once installed, your AI agent reads `SKILL.md` and manages worktrees behind the scenes while you converse normally.
 
 ## Requirements
 
-- **OS**: Windows (PowerShell 5.1 / PowerShell 7+)
-- **AI Tool**: Google Antigravity (Antigravity IDE / Antigravity 2.0)
+- **OS**: Windows, macOS, or Linux
 - **Required Tools**:
   - Git
-  - Node.js / npm *(Required for installing via `npx skills add`)*
+  - Node.js 18+ *(Runs the bundled zero-dependency `wt.mjs` CLI and `npx skills add`)*
+- **Supported AI Agents**: Google Antigravity, Claude Code, Codex, Copilot CLI, and other `SKILL.md`-compatible agents
+- **Optional (Windows)**: PowerShell 5.1 / 7+ *(Only needed for the backward-compatible `wt.ps1` wrapper or `scripts/deploy.ps1`)*
+
+## Installation
+
+Install the skill using the [skills CLI](https://skills.sh) (`npx`):
+
+```sh
+# Interactive mode to choose target agents and install scope (global / project-local)
+npx skills add asabon/agent-worktree
+
+# Example: install globally for Google Antigravity
+npx skills add asabon/agent-worktree -a antigravity -g
+```
+
+## Quick Start (How to Use)
+
+After installing the skill, you interact with your AI agent in natural language. The agent handles `git worktree` creation, directory switching, tracking, and cleanup automatically.
+
+### 1. Triggering the Skill
+
+Choose either way to have your AI agent use `agent-worktree`:
+
+- **Option A — Mention it in your prompt**
+  - e.g. *"Use `agent-worktree` to add user authentication."*
+  - e.g. *"Resume the `feat/user-auth` worktree and fix the validation error."*
+  - e.g. *"Clean up merged worktrees with `agent-worktree`."*
+- **Option B — Auto-apply via `AGENTS.md` / `CLAUDE.md` (Recommended)**
+  Add a short instruction to your repository's `AGENTS.md` or `CLAUDE.md` so the agent always checks `agent-worktree` before editing files:
+
+  ```markdown
+  ## Workspace Rules
+  - Never edit files directly on `main`.
+  - Before making code or file changes, consult the `agent-worktree` skill to isolate the task in a dedicated worktree (or a topic branch if working in the main tree).
+  ```
+
+### 2. Typical Workflow (What Happens in Chat)
+
+1. **Starting a new task**:
+   - You ask the AI to implement a feature or fix a bug.
+   - The AI checks for an existing worktree, then asks:
+     > *"Would you like to create a dedicated worktree to isolate the workspace for this task, or work directly in the main tree (by creating and switching to a topic branch)?"*
+   - When you choose worktree isolation, the AI creates `.worktrees/<sanitized-branch-name>`, moves into it, and implements, tests, and commits your changes there—leaving your main working tree clean.
+2. **Resuming work later**:
+   - In the same session (or a new session), ask the AI to continue working on the task or branch.
+   - Agents that expose a Conversation/Session ID (such as Antigravity) automatically locate the linked worktree via `--session-id`; other agents (such as Claude Code, Codex, or Copilot CLI) locate it by `--branch`.
+3. **Cleaning up after merge**:
+   - Once your PR is merged, tell the AI: *"The PR is merged, please clean up the worktree."*
+   - Note: `cleanup --merged` checks local `git branch --merged` and skips active session-linked or squash-merged worktrees by default, so telling the AI the branch name (which runs `cleanup --branch <branch>`) is the most reliable way after a squash merge.
 
 ## Features
 
-- **Self-Contained Skill**: Bundles the core script (`wt.ps1`) inside the skill directory, making it easy to carry across projects or global environments.
-- **One-Command Installation**: Easily install globally or per-project via `npx skills add asabon/agent-worktree`.
-- **Safe Isolation**: Creates worktrees under `.worktrees/<branch-name>` (listed in `.gitignore`) at the repository root so everything stays safely within Antigravity's workspace scope.
-- **Automatic Session Tracking**: Links AI Conversation IDs to worktrees, allowing the agent to immediately locate its environment even after switching sessions (`current` / `resume`).
-- **Session Resumption (`resume`)**: Keeps the worktree intact across sessions so you can jump right back in to continue work or follow-up fixes.
-- **Safe Cleanup**: Batch-removes merged worktrees using `git branch --merged` (`cleanup -Merged`), while protecting active session-linked worktrees by default unless `-Force` is passed. *(Note: `cleanup -Merged` skips worktrees whose topic branches were squash-merged because their tips are not ancestors of the base branch; use `cleanup -Branch <branch>` for squash-merged or session-linked worktrees.)*
+- **Cross-Platform & Zero-Dependency CLI**: Bundles `wt.mjs` (Node.js 18+) inside the skill directory with a backward-compatible `wt.ps1` wrapper on Windows.
+- **Safe Isolation**: Creates worktrees under `.worktrees/<sanitized-name>` (gitignored) at the repository root so everything stays within your workspace scope.
+- **Automatic Session & Branch Tracking**: Links Conversation/Session IDs to worktrees when supported by the host agent (`current` / `resume`), and seamlessly falls back to branch-based management (`--branch`) on agents without session IDs.
+- **Safe Cleanup**: Batch-removes merged worktrees (`cleanup --merged`) while protecting active session-linked worktrees unless `--force` is passed, or removes a specific worktree (`cleanup --branch <branch>`).
 
 ## Directory Structure
 
 ```text
 agent-worktree/                         # [Skill Development Repository]
-├── .agents\                            # Repository development harness
-│   └── skills\
-│       ├── prepare-release\SKILL.md    # Release preparation skill
-│       └── publish-release\SKILL.md    # Release publishing skill
+├── .agents/                            # Repository development skills
+│   └── skills/
+│       ├── prepare-release/SKILL.md    # Release preparation skill
+│       └── publish-release/SKILL.md    # Release publishing skill
 ├── .gitignore                          # Excludes "/.worktrees/"
 ├── AGENTS.md                           # Agent instructions for this repository
 ├── CHANGELOG.md                        # Version history
-├── package.json                        # Version management
+├── package.json                        # Scripts & version management
 ├── README.md                           # This document (English)
 ├── README.ja.md                        # Documentation (Japanese)
-├── scripts\
-│   └── deploy.ps1                      # Deploy script for Antigravity global skills
-└── skills\
-    └── agent-worktree\               # [Distributable Skill Package]
-        ├── SKILL.md                    # Antigravity Skill definition (metadata.version)
-        └── scripts\
-            └── wt.ps1                  # Core script (session tracking & worktree ops)
+├── scripts/
+│   └── deploy.ps1                      # Local deploy script for Antigravity (Windows)
+└── skills/
+    └── agent-worktree/               # [Distributable Skill Package]
+        ├── SKILL.md                    # Skill definition & agent instructions
+        └── scripts/
+            ├── wt.mjs                  # Core cross-platform CLI (Node.js 18+)
+            ├── wt.ps1                  # Backward-compatible PowerShell wrapper
+            └── wt.test.mjs             # Unit/integration tests (node --test)
 ```
 
 ---
 
-## Installation
+## Manual CLI Reference (Optional)
 
-You can install this skill using the [skills CLI](https://skills.sh) (`npx`).
+You normally don't need to run these commands yourself, as the AI agent resolves `$WT` and executes `wt.mjs` automatically. Use this section when inspecting worktrees manually, debugging, or cleaning up outside an AI session.
+
+Set `WT` to the installed `wt.mjs` path (for example):
+
+```sh
+# macOS / Linux / Git Bash (example: global .agents install)
+WT="$HOME/.agents/skills/agent-worktree/scripts/wt.mjs"
+# or Antigravity global install:
+# WT="$HOME/.gemini/antigravity/skills/agent-worktree/scripts/wt.mjs"
+```
 
 ```powershell
-# Install to Antigravity's global environment (available across all projects)
-npx skills add asabon/agent-worktree -a antigravity -g
-
-# Interactive mode to choose target agents and install scope (global / project-local)
-npx skills add asabon/agent-worktree
+# Windows PowerShell (example: global .agents install)
+$WT = "$HOME\.agents\skills\agent-worktree\scripts\wt.mjs"
+# or Antigravity global install:
+# $WT = "$HOME\.gemini\antigravity\skills\agent-worktree\scripts\wt.mjs"
 ```
+
+```sh
+# 1. Check the worktree linked to a session ID
+node "$WT" current --session-id "<conversation-id>"
+
+# 2. List all active worktrees and linked sessions
+node "$WT" list
+
+# 3. Create a new isolated worktree (omit --session-id for branch-only tracking)
+node "$WT" create --branch "feat/my-new-feature" --session-id "<conversation-id>"
+
+# 4. Resume an existing worktree by session ID or branch name
+node "$WT" resume --session-id "<conversation-id>"
+node "$WT" resume --branch "feat/my-new-feature"
+
+# 5. Clean up a specific branch worktree (recommended for session-linked or squash-merged branches)
+node "$WT" cleanup --branch "feat/my-new-feature"
+
+# 6. Batch-remove merged worktrees (checks local --base ref, default: main)
+node "$WT" cleanup --merged
+```
+
+> [!NOTE]
+> `wt.mjs` accepts both POSIX-style (`--branch`, `--session-id`, `--merged`, `--base`, `--force`) and PowerShell-style (`-Branch`, `-SessionId`, `-Merged`, `-Base`, `-Force`) options. On Windows, `wt.ps1` is also preserved as a backward-compatible wrapper around `wt.mjs`.
 
 ---
-
-## Workflow & Usage
-
-### Workflow Overview
-
-1. **Check Environment**: At session start, run `current -SessionId <id>` to check for an existing worktree.
-2. **Choose Workspace**: If none exists and file changes are needed, ask the user whether to isolate in a worktree or work on a topic branch in the main tree.
-3. **Work & Commit**: Implement, test, and commit inside the worktree (the worktree is preserved across sessions).
-4. **Cleanup**: After the branch is merged, run `cleanup -Branch <branch>` (recommended for session-linked or squash-merged branches) or `cleanup -Merged`. *(Note: `cleanup -Merged` checks the local base ref and may skip a worktree if the merge exists only on the remote; update your local base ref or pass an up-to-date ref such as `-Base origin/main` first.)*
-
-### Script Commands
-
-Specify `$WT` according to how the skill was installed (when used by an AI agent, `SKILL.md` resolves this automatically via fallback):
-
-Installed via `npx skills add -a antigravity -g`:
-
-```powershell
-$WT = "$HOME\.gemini\antigravity\skills\agent-worktree\scripts\wt.ps1"
-```
-
-Deployed locally via `scripts/deploy.ps1` (for contributors):
-
-```powershell
-$WT = "$HOME\.gemini\config\skills\agent-worktree\scripts\wt.ps1"
-```
-
-```powershell
-# 1. Check the worktree linked to the current session
-powershell -File $WT current -SessionId "<conversation-id>"
-
-# 2. Create a new isolated worktree (linked to session ID)
-powershell -File $WT create -Branch "feat/my-new-feature" -SessionId "<conversation-id>"
-
-# 3. List active worktrees
-powershell -File $WT list
-
-# 4. Resume work (e.g., in a new session or for follow-up fixes)
-powershell -File $WT resume -SessionId "<conversation-id>"
-# or by branch name
-powershell -File $WT resume -Branch "feat/my-new-feature"
-
-# 5. Cleanup
-powershell -File $WT cleanup -Merged
-# or remove a specific branch worktree
-powershell -File $WT cleanup -Branch "feat/my-new-feature"
-```
 
 ## Development & Release (For Contributors)
 
-### Local Deployment During Development (`deploy.ps1`)
+### Running Tests & Lint
 
-If you clone this repository to modify or test the skill itself, you can deploy directly to your local Antigravity environment (`~/.gemini/config/skills/agent-worktree`) using `scripts/deploy.ps1`.
+```sh
+# Run the test suite (zero external dependencies)
+npm test
+
+# Install devDependencies (oxlint) and run lint
+npm ci
+npm run lint
+```
+
+### Local Deployment to Antigravity (Windows)
+
+If you clone this repository to modify or test the skill itself, you can deploy directly to `~/.gemini/config/skills/agent-worktree` using `scripts/deploy.ps1`:
 
 > [!NOTE]
-> If you also installed via `npx skills add -g`, remove the unused directory (e.g., `~/.gemini/config/skills/agent-worktree`) to avoid referencing an outdated script. Because `SKILL.md` prioritizes the repository-local version when resolving `wt.ps1`, working inside this repository will always execute the local `wt.ps1`.
+> If you also installed via `npx skills add -g`, remove the unused copy (e.g. `~/.gemini/config/skills/agent-worktree`) to avoid referencing an outdated script. Because `SKILL.md` prioritizes the repository-local `skills/agent-worktree/scripts/wt.mjs`, working inside this repository always runs the local version.
 
 ```powershell
 # 1. Deploy the latest committed state
@@ -142,11 +187,5 @@ If you clone this repository to modify or test the skill itself, you can deploy 
 
 This repository includes skills under `.agents/skills/` for managing versioning and releases alongside an AI agent:
 
-- **`prepare-release` skill**:
-  - Instructing "prepare release" analyzes commits since the last tag, bumps versions (`package.json`, `SKILL.md`, `CHANGELOG.md`), creates a GitHub Draft Release, and opens a release PR.
-- **`publish-release` skill**:
-  - Instructing "publish release" after the PR is merged pushes the release tag, publishes the GitHub Release, and deploys the latest version to the Antigravity global environment via `deploy.ps1`.
-
-## Roadmap
-- Add a Bash script (`scripts/wt.sh`) for macOS / Linux
-- Preset configurations for other agents such as Claude Code and Cursor
+- **`prepare-release` skill**: Analyzes commits since the last tag, bumps versions (`package.json`, `SKILL.md`, `CHANGELOG.md`), creates a GitHub Draft Release, and opens a release PR.
+- **`publish-release` skill**: After the release PR is merged, pushes the release tag, publishes the GitHub Release, and deploys the latest version to the Antigravity global environment via `deploy.ps1`.
