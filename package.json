@@ -11,6 +11,6 @@
     "deploy:status": "powershell -ExecutionPolicy Bypass -File ./scripts/deploy.ps1 -Status"
   },
   "devDependencies": {
-    "oxlint": "^1.97.0"
+    "oxlint": "^1.98.0"
   }
 }
